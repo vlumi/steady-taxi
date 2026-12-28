@@ -4,10 +4,13 @@ import { Car } from "./car/car.ts";
 import { loadConfig } from "./config.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
+import { laneGraphOf } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
 import { Footfall } from "./world/footfall.ts";
+import { idSource } from "./world/ids.ts";
 import { Signals } from "./world/signals.ts";
 import { keepCarInformed } from "./world/sync.ts";
+import { Traffic } from "./world/traffic.ts";
 import { World } from "./world/world.ts";
 
 const config = loadConfig();
@@ -27,7 +30,9 @@ log.info(
 const bridge = connectBridge(config.bridgeUrl);
 const car = new Car(bridge);
 const shift = new Shift(lanelets);
-const world = new World();
+const nextId = idSource();
+const world = new World(nextId);
+const traffic = new Traffic(laneGraphOf(lanelets), trafficLights, nextId);
 const footfall = new Footfall(world, crosswalks);
 const signals = new Signals(trafficLights);
 const { app, broadcast } = await buildApp({
@@ -36,6 +41,7 @@ const { app, broadcast } = await buildApp({
   world,
   footfall,
   signals,
+  traffic,
   lanelets,
   crosswalks,
   trafficLights,
@@ -53,9 +59,11 @@ followState(config.bridgeUrl, log, (state) => {
 
 const advanceWorld = () => {
   const now = Date.now();
+  const shown = signals.at(now);
   footfall.tick(now);
   world.tick(now);
-  return { objects: world.objects, signals: signals.at(now) };
+  traffic.tick(now, shown, [...world.objects, ...(car.state?.pose ? [car.state.pose] : [])]);
+  return { objects: [...world.objects, ...traffic.objects], signals: shown };
 };
 keepCarInformed(advanceWorld, bridge, () => car.state !== null, config.worldSyncMs, log);
 

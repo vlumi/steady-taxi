@@ -1,9 +1,10 @@
 import type { Point, Pose, WorldObject } from "@steady-taxi/protocol";
 import { distance, lerp, type Point3 } from "../map/geometry.ts";
+import { idSource } from "./ids.ts";
 
 type Kind = WorldObject["kind"];
 
-const SIZES: Record<Kind, Pick<WorldObject, "length" | "width" | "height">> = {
+export const SIZES: Record<Kind, Pick<WorldObject, "length" | "width" | "height">> = {
   car: { length: 4.4, width: 1.8, height: 1.5 },
   pedestrian: { length: 0.6, width: 0.6, height: 1.7 },
 };
@@ -16,14 +17,18 @@ type Walk = { from: Point3; to: Point3; startedAt: number };
 export class World {
   private readonly things = new Map<number, WorldObject>();
   private readonly walks = new Map<number, Walk>();
-  private nextId = 1;
+  private readonly nextId: () => number;
+
+  constructor(nextId = idSource()) {
+    this.nextId = nextId;
+  }
 
   get objects(): WorldObject[] {
     return [...this.things.values()];
   }
 
   place(kind: Kind, pose: Pose): WorldObject {
-    const object = { id: this.nextId++, kind, ...pose, speed: 0, ...SIZES[kind] };
+    const object = { id: this.nextId(), kind, placed: true, ...pose, speed: 0, ...SIZES[kind] };
     this.things.set(object.id, object);
     return object;
   }

@@ -3,6 +3,7 @@ import { At } from "../map/markers.tsx";
 import { useMetresFor } from "../map/scale.ts";
 
 const PEDESTRIAN_MIN_RADIUS_PX = 5;
+const CAR_MIN_LENGTH_PX = 16;
 
 export function ObjectMarkers({ objects }: { objects: WorldObject[] }) {
   return (
@@ -31,8 +32,9 @@ export function ParkedCarMarker({
   width = 1.8,
   ghost,
 }: Ghost & { pose: Pose; length?: number; width?: number }) {
+  const scale = Math.max(1, useMetresFor(CAR_MIN_LENGTH_PX) / length);
   return (
-    <At pose={pose} scale={1} className="parked-car" ghost={ghost}>
+    <At pose={pose} scale={scale} className="parked-car" ghost={ghost}>
       <rect x={-length / 2} y={-width / 2} width={length} height={width} rx={0.4} />
       <rect
         className="glass"

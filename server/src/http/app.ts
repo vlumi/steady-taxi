@@ -12,11 +12,13 @@ import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
 import { Car, NotReadyError } from "../car/car.ts";
 import { estimateArrival } from "../car/eta.ts";
+import type { Shift } from "../game/shift.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
 
 export type AppOptions = {
   car: Car;
+  shift: Shift;
   lanelets: RoadLanelet[];
   maxSnapDistance: number;
   webRoot?: string;
@@ -31,7 +33,14 @@ const point = {
   properties: { x: { type: "number" }, y: { type: "number" } },
 };
 
-export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger }: AppOptions) {
+export async function buildApp({
+  car,
+  shift,
+  lanelets,
+  maxSnapDistance,
+  webRoot,
+  logger,
+}: AppOptions) {
   const app = Fastify(
     typeof logger === "object" ? { loggerInstance: logger } : { logger: logger ?? false },
   );
@@ -91,6 +100,8 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
   onCommand("POST", "/api/car/go", () => car.go());
   onCommand("POST", "/api/car/stop", () => car.stop());
   onCommand("DELETE", "/api/car/route", () => car.clearRoute());
+  onCommand("POST", "/api/shift", async () => shift.start(Date.now()));
+  onCommand("DELETE", "/api/shift", async () => shift.end(Date.now()));
 
   const streams = new Set<{ send(data: string): void }>();
   app.get("/api/stream", { websocket: true }, (socket) => {
@@ -102,6 +113,7 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
       car: car.state,
       plan: car.plan,
       eta: car.state && estimateArrival(car.state, laneletsById),
+      shift: shift.snapshot,
     } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };

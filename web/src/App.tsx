@@ -11,12 +11,14 @@ import { SignalLayer } from "./world/SignalLayer.tsx";
 import { RideMarkers } from "./shift/RideMarkers.tsx";
 import { ShiftPanel } from "./shift/ShiftPanel.tsx";
 import { lightsOf, TaxiMarker } from "./taxi/TaxiMarker.tsx";
+import { useTrail } from "./taxi/useTrail.ts";
 
 export function App() {
   const [roadMap, setRoadMap] = useState<RoadMap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
+  const [following, setFollowing] = useState(false);
   const { car, plan, eta, shift, objects, footfall, signals, traffic } = useStream();
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export function App() {
     });
   };
 
+  const trail = useTrail(placed ? (car?.pose ?? null) : null);
   const aboard = shift.rides.some((ride) => ride.status === "riding");
   const showPlan = plan && car && car.routing !== "unset" && car.routing !== "unknown";
 
@@ -58,10 +61,13 @@ export function App() {
           routeLanelets={car?.routeLanelets ?? []}
           onClick={onClick}
           onHover={setPointer}
+          follow={following && placed ? (car?.pose ?? null) : null}
+          onLetGo={() => setFollowing(false)}
         >
+          <Line className="trail" points={trail.map(({ x, y }) => [x, y])} />
           <SignalLayer lights={roadMap.trafficLights} signals={signals} />
           <RideMarkers shift={shift} />
-          {car && car.routing === "set" && <PlannedPath points={car.path} />}
+          {car && car.routing === "set" && <Line className="path" points={car.path} />}
           <ObjectMarkers objects={objects} />
           {showPlan &&
             plan.waypoints.map((waypoint, i) => (
@@ -88,6 +94,15 @@ export function App() {
         error={error}
       />
       {car && <ShiftPanel shift={shift} run={run} />}
+      {placed && (
+        <button
+          className="follow"
+          aria-pressed={following}
+          onClick={() => setFollowing(!following)}
+        >
+          {following ? "Following the taxi" : "Follow the taxi"}
+        </button>
+      )}
     </main>
   );
 }
@@ -111,6 +126,6 @@ function Preview({ tool, lanePose, pointer }: { tool: Tool; lanePose: Pose; poin
   }
 }
 
-function PlannedPath({ points }: { points: [number, number][] }) {
-  return <polyline className="path" points={points.map(([x, y]) => `${x},${-y}`).join(" ")} />;
+function Line({ className, points }: { className: string; points: [number, number][] }) {
+  return <polyline className={className} points={points.map(([x, y]) => `${x},${-y}`).join(" ")} />;
 }

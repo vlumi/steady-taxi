@@ -44,14 +44,17 @@ export function ControlPanel({
               Remove all {obstacles} obstacles
             </button>
           )}
-          <WorldSettings
-            traffic={traffic}
-            footfall={footfall}
-            signalsEnabled={signalsEnabled}
-            run={run}
-          />
           <JourneyButtons car={car} run={run} />
           <StatusList car={car} eta={eta} />
+          <details>
+            <summary>Around the taxi</summary>
+            <WorldSettings
+              traffic={traffic}
+              footfall={footfall}
+              signalsEnabled={signalsEnabled}
+              run={run}
+            />
+          </details>
         </>
       ) : (
         <p className="hint">Waiting for the taxi to connect…</p>

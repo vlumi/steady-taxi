@@ -24,7 +24,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
 - **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. A pedestrian put on a zebra crossing walks across it. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
-**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
+**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away.
 
 **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 

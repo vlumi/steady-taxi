@@ -1,16 +1,18 @@
-import type { CarState, Pose } from "@steady-taxi/protocol";
+import type { CarState, Plan, Pose } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
 
 type CommandResult = { success: boolean; code: number; message: string };
 
+/** The car refused a command; the message is the AD API's own. */
 export class CommandError extends Error {}
 
 export type Bridge = {
   initialize(pose: Pose): Promise<void>;
-  setRoute(goal: Pose): Promise<void>;
-  changeRoute(goal: Pose): Promise<void>;
+  setRoute(plan: Plan): Promise<void>;
+  changeRoute(plan: Plan): Promise<void>;
   clearRoute(): Promise<void>;
   engage(): Promise<void>;
+  stop(): Promise<void>;
 };
 
 export function connectBridge(baseUrl: string): Bridge {
@@ -20,14 +22,16 @@ export function connectBridge(baseUrl: string): Bridge {
       body: JSON.stringify(body ?? {}),
     });
     const result = (await response.json()) as CommandResult;
-    if (!result.success) throw new CommandError(`${path}: ${result.message} (${result.code})`);
+    if (!result.success) throw new CommandError(result.message || `${path} failed`);
   };
+  const route = ({ goal, waypoints }: Plan) => ({ ...goal, waypoints });
   return {
     initialize: (pose) => command("/initialize", pose),
-    setRoute: (goal) => command("/route", goal),
-    changeRoute: (goal) => command("/route/change", goal),
+    setRoute: (plan) => command("/route", route(plan)),
+    changeRoute: (plan) => command("/route/change", route(plan)),
     clearRoute: () => command("/route/clear"),
     engage: () => command("/engage"),
+    stop: () => command("/stop"),
   };
 }
 

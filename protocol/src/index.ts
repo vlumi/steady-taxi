@@ -97,6 +97,22 @@ export type StreamMessage = {
   /** What each traffic light shows; empty while the lights are switched off. */
   signals: SignalState[];
   traffic: TrafficLevel;
+  /** The name of the recording being made, if one is. */
+  recording: string | null;
+};
+
+/**
+ * A recording is a text file of JSON lines: first the map, then frames in order.
+ * It holds everything a page needs to play the session back without a server.
+ */
+export type RecordingHeader = {
+  map: RoadMap;
+  /** When the recording began, in milliseconds since the epoch. */
+  startedAt: number;
+};
+export type RecordingFrame = StreamMessage & {
+  /** Milliseconds since the recording began. */
+  t: number;
 };
 
 /** How many other cars drive around the map. */

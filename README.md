@@ -6,23 +6,41 @@ These taxis are steady: they keep to the speed limit, stop for everything and ne
 
 ## Status
 
-Just started. The web app does not exist yet. See [PLAN.md](PLAN.md).
+Step 1 of [PLAN.md](PLAN.md) works: one taxi, placed and sent by clicking the map. Obstacles, a fleet and game rules are still to come.
 
-## The simulator
-
-One car on Autoware's sample map, without a display:
+## Running it
 
 ```sh
-HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose -f sim/compose.yaml up
+npm install
+npm start
 ```
 
-It needs Docker and the sample map in `~/autoware_data/maps/sample-map-planning`. The car has no perception: it sees only the obstacles the sandbox places.
+This starts the car, waits until its Autoware stack answers, builds the page and serves it at <http://127.0.0.1:3000>. The first click on a lane places the taxi; every click after that sends it there. Drag to pan, scroll to zoom. `npm stop` shuts the car down.
+
+It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
+
+For development, `npm run dev --workspace server` and `npm run dev --workspace web` restart on change, and `npm run check` runs the linter, formatter, type checker and tests.
+
+## Settings
+
+| Variable            | Default                                    | Meaning                                         |
+| ------------------- | ------------------------------------------ | ----------------------------------------------- |
+| `PORT`, `HOST`      | `3000`, `127.0.0.1`                        | Where the web app listens                       |
+| `MAP_PATH`          | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app |
+| `BRIDGE_URL`        | `http://127.0.0.1:8765`                    | The car's bridge                                |
+| `BRIDGE_PORT`       | `8765`                                     | Host port the car's bridge is published on      |
+| `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane  |
+| `LOG_LEVEL`         | `info`                                     | Log level of the web app                        |
 
 ## Layout
 
 ```
-sim/compose.yaml      one car: the planning simulator, headless
+sim/compose.yaml      one car: the planning simulator, headless, and its bridge
 sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
+sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
+protocol/             types shared by the server and the page
+server/               Node back end: reads the map, snaps clicks to lanes, drives the car
+web/                  React page: draws the map, the taxi and its route
 tools/poses.py        reads a Lanelet2 map and prints lanelets in the map's local coordinates
 ```
 

@@ -6,10 +6,10 @@ const MIN_LANE_LENGTH = 30;
 /** Spots keep clear of a lane's ends, where junctions begin. */
 const END_MARGIN = 0.25;
 
-/** Lanes a passenger could sensibly wait beside: long, straight-running and not in a junction. */
+/** Lanes a passenger could sensibly wait beside: long and not in a junction. */
 export function kerbsideLanes(lanelets: RoadLanelet[]) {
   return lanelets.filter(
-    (lanelet) => lanelet.turn === "straight" && lengthOf(lanelet.centerline) >= MIN_LANE_LENGTH,
+    (lanelet) => !lanelet.junction && lengthOf(lanelet.centerline) >= MIN_LANE_LENGTH,
   );
 }
 

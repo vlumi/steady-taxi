@@ -12,6 +12,7 @@ const lane = (id: number, from: [number, number], to: [number, number]): RoadLan
   ],
   speedLimit: 10,
   turn: "straight",
+  junction: false,
 });
 
 const approach = lane(1, [0, 0], [10, 0]);

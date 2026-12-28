@@ -14,6 +14,7 @@ const lane = (id: number, length: number, overrides: Partial<RoadLanelet> = {}):
   ],
   speedLimit: 10,
   turn: "straight",
+  junction: false,
   ...overrides,
 });
 

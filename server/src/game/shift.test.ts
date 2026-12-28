@@ -14,6 +14,7 @@ const lane = (id: number, y: number): RoadLanelet => ({
   ],
   speedLimit: 10,
   turn: "straight",
+  junction: false,
 });
 
 // With random() fixed at 0, every spot is a quarter of the way along the first lane.

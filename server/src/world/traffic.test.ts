@@ -16,6 +16,7 @@ const lane = (id: number, fromX: number, toX: number): RoadLanelet => ({
   ],
   speedLimit: 10,
   turn: "straight",
+  junction: false,
 });
 
 // One road: in by lane 1, through the junction lane 2, out by lane 3.

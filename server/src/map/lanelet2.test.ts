@@ -91,7 +91,7 @@ test("reads the speed limit in metres per second and the turn direction", () => 
 
   const [slowTurn, untagged] = parseRoadLanelets(tagged, degreesAsMetres);
 
-  expect(slowTurn).toMatchObject({ speedLimit: 5, turn: "left" });
+  expect(slowTurn).toMatchObject({ speedLimit: 5, turn: "left", junction: true });
   expect(untagged?.turn).toBe("straight");
   expect(untagged?.speedLimit).toBeCloseTo(30 / 3.6);
 });

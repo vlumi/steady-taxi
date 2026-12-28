@@ -71,3 +71,13 @@ export function locateOn(line: Point3[], target: Point) {
   }
   return best;
 }
+
+/** Whether a point lies inside a polygon given by its corners in order. */
+export function insidePolygon({ x, y }: Point, polygon: Point[]) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [a, b] = [polygon[i]!, polygon[j]!];
+    if (a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
+  }
+  return inside;
+}

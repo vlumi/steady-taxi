@@ -4,8 +4,9 @@ import { fetchRoadMap, useStream } from "./api.ts";
 import { ControlPanel } from "./controls/ControlPanel.tsx";
 import { TOOLS, type Tool } from "./controls/tools.ts";
 import { MapView } from "./map/MapView.tsx";
-import { CarMarker, GoalMarker, WaypointMarker } from "./map/markers.tsx";
+import { GoalMarker, WaypointMarker } from "./map/markers.tsx";
 import { useLanePreview } from "./map/useLanePreview.ts";
+import { lightsOf, TaxiMarker } from "./taxi/TaxiMarker.tsx";
 
 export function App() {
   const [roadMap, setRoadMap] = useState<RoadMap | null>(null);
@@ -53,12 +54,13 @@ export function App() {
           onClick={onClick}
           onHover={setPointer}
         >
+          {car && car.routing === "set" && <PlannedPath points={car.path} />}
           {showPlan &&
             plan.waypoints.map((waypoint, i) => (
               <WaypointMarker key={i} pose={waypoint} label={i + 1} />
             ))}
           {showPlan && <GoalMarker pose={plan.goal} />}
-          {car?.pose && placed && <CarMarker pose={car.pose} />}
+          {car?.pose && placed && <TaxiMarker pose={car.pose} lights={lightsOf(car)} />}
           {preview && <Preview tool={tool} pose={preview} />}
         </MapView>
       )}
@@ -68,7 +70,11 @@ export function App() {
 }
 
 function Preview({ tool, pose }: { tool: Tool; pose: Pose }) {
-  if (tool === "place") return <CarMarker pose={pose} ghost />;
+  if (tool === "place") return <TaxiMarker pose={pose} ghost />;
   if (tool === "destination") return <GoalMarker pose={pose} ghost />;
   return <WaypointMarker pose={pose} ghost />;
+}
+
+function PlannedPath({ points }: { points: [number, number][] }) {
+  return <polyline className="path" points={points.map(([x, y]) => `${x},${-y}`).join(" ")} />;
 }

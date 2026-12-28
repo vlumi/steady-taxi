@@ -2,17 +2,12 @@ import type { Pose } from "@steady-taxi/protocol";
 import type { ReactNode } from "react";
 import { useMetresFor } from "./scale.ts";
 
-// Autoware's sample vehicle; the pose is at the centre of the rear axle.
-const CAR_LENGTH = 4.89;
-const CAR_WIDTH = 1.9;
-const CAR_REAR_OVERHANG = 1.1;
-const CAR_MIN_LENGTH_PX = 26;
-
 const SYMBOL_RADIUS_PX = 11;
 
-type MarkerProps = { pose: Pose; ghost?: boolean };
+export type MarkerProps = { pose: Pose; ghost?: boolean };
 
-function At({
+/** Places its children at a map pose, x pointing along the heading, scaled about the pose. */
+export function At({
   pose,
   scale,
   className,
@@ -31,26 +26,6 @@ function At({
     >
       {children}
     </g>
-  );
-}
-
-/** Drawn to scale, but never smaller than a readable size when zoomed out. */
-export function CarMarker(props: MarkerProps) {
-  const scale = Math.max(1, useMetresFor(CAR_MIN_LENGTH_PX) / CAR_LENGTH);
-  const centre = CAR_LENGTH / 2 - CAR_REAR_OVERHANG;
-  return (
-    <At {...props} scale={scale} className="car">
-      <g transform={`translate(${centre / scale - centre} 0)`}>
-        <rect
-          x={-CAR_REAR_OVERHANG}
-          y={-CAR_WIDTH / 2}
-          width={CAR_LENGTH}
-          height={CAR_WIDTH}
-          rx={0.4}
-        />
-        <rect className="windscreen" x={2.1} y={-0.75} width={0.7} height={1.5} rx={0.2} />
-      </g>
-    </At>
   );
 }
 

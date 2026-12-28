@@ -1,5 +1,6 @@
 import type { CarState } from "@steady-taxi/protocol";
 import { expect, test, vi } from "vitest";
+import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Car } from "../car/car.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
@@ -19,17 +20,6 @@ const road: RoadLanelet = {
     { x: 0, y: 0, z: 2 },
     { x: 10, y: 0, z: 2 },
   ],
-};
-
-const parked: CarState = {
-  pose: { x: 0, y: 0, z: 2, yaw: 0 },
-  speed: 0,
-  localization: "initialized",
-  routing: "unset",
-  operationMode: "stop",
-  autonomousAvailable: true,
-  motion: "stopped",
-  routeLanelets: [],
 };
 
 async function appWith(state: CarState | null) {
@@ -98,7 +88,7 @@ test("a waypoint click reroutes through it", async () => {
 });
 
 test("go, stop and clearing the route are passed to the taxi", async () => {
-  const { app, bridge } = await appWith({ ...parked, routing: "set" });
+  const { app, bridge } = await appWith({ ...parked, routing: "set", autonomousAvailable: true });
 
   const go = await app.inject({ method: "POST", url: "/api/car/go" });
   const stop = await app.inject({ method: "POST", url: "/api/car/stop" });

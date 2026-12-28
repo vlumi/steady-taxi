@@ -19,6 +19,21 @@ export type CarState = {
   autonomousAvailable: boolean;
   motion: "unknown" | "stopped" | "starting" | "moving";
   routeLanelets: number[];
+  acceleration: number | null;
+  indicators: "none" | "left" | "right";
+  hazardLights: boolean;
+  /** The trajectory the planner intends to follow next, as [x, y] points. */
+  path: [number, number][];
+  slowingFor: SlowDownReason[];
+  remaining: { distance: number; time: number } | null;
+};
+
+/** Something ahead that the planner is slowing or has stopped for. */
+export type SlowDownReason = Point & {
+  /** One of the AD API's PlanningBehavior names, such as "crosswalk" or "traffic-signal". */
+  behavior: string;
+  status: "approaching" | "stopped" | "unknown";
+  distance: number;
 };
 
 /** Where the taxi has been told to go: through the waypoints in order, then to the goal. */

@@ -35,6 +35,14 @@ export const stop = () => command("POST", "/api/car/stop");
 export const clearRoute = () => command("DELETE", "/api/car/route");
 export const startShift = () => command("POST", "/api/shift");
 export const endShift = () => command("DELETE", "/api/shift");
+export const startRecording = () => command("POST", "/api/recording");
+export const stopRecording = () => command("DELETE", "/api/recording");
+
+export async function fetchRecordings(): Promise<string[]> {
+  const response = await fetch("/api/recordings");
+  if (!response.ok) throw new Error(`recordings: ${response.status}`);
+  return response.json();
+}
 
 /** The lane pose a click at this point would use, or null away from any lane. */
 export async function fetchLanePose(point: Point, signal: AbortSignal): Promise<Pose | null> {
@@ -87,6 +95,7 @@ const DISCONNECTED: StreamMessage = {
   footfall: "none",
   signals: [],
   traffic: "none",
+  recording: null,
 };
 
 export function useStream(): StreamMessage {

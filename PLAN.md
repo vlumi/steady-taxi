@@ -16,7 +16,7 @@ Over-build first, then try everything and drop what does not work.
 6. **Traffic lights.** _Done._ Run the map's signals on a cycle, tell Autoware their state and draw them.
 7. **Traffic.** _Done._ Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.
 8. **A small fleet.** Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
-9. **Record and replay.** Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
+9. **Record and replay.** _Done._ Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
 10. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound. Still open: hazards placed to trick the taxi (road works, a double-parked van), and giving way between traffic cars at junctions without lights.

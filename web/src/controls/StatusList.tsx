@@ -4,7 +4,14 @@ import { describeSlowDown } from "../taxi/reasons.ts";
 
 const KMH_PER_MS = 3.6;
 
-export function StatusList({ car, eta }: { car: CarState; eta: Eta | null }) {
+type Props = {
+  car: CarState;
+  eta: Eta | null;
+  /** The moment shown, in milliseconds since the epoch; the present unless replaying. */
+  now?: number;
+};
+
+export function StatusList({ car, eta, now = Date.now() }: Props) {
   return (
     <dl>
       <dt>Taxi</dt>
@@ -18,7 +25,7 @@ export function StatusList({ car, eta }: { car: CarState; eta: Eta | null }) {
             {formatDistance(eta.distance)}, {formatDuration(eta.seconds)}
           </dd>
           <dt>Arrives</dt>
-          <dd>{formatClock(new Date(Date.now() + eta.seconds * 1000))}</dd>
+          <dd>{formatClock(new Date(now + eta.seconds * 1000))}</dd>
         </>
       )}
     </dl>

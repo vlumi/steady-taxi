@@ -1,6 +1,7 @@
 import type { CarState, Eta, FootfallLevel, Plan, TrafficLevel } from "@steady-taxi/protocol";
 import { clearObjects } from "../api.ts";
 import { WorldSettings } from "../world/WorldSettings.tsx";
+import type { ReactNode } from "react";
 import { JourneyButtons } from "./JourneyButtons.tsx";
 import { StatusList } from "./StatusList.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
@@ -18,6 +19,7 @@ type Props = {
   onPick: (tool: Tool) => void;
   run: (action: () => Promise<void>) => void;
   error: string | null;
+  children?: ReactNode;
 };
 
 export function ControlPanel({
@@ -32,6 +34,7 @@ export function ControlPanel({
   onPick,
   run,
   error,
+  children,
 }: Props) {
   return (
     <aside className="panel">
@@ -55,6 +58,7 @@ export function ControlPanel({
               run={run}
             />
           </details>
+          {children}
         </>
       ) : (
         <p className="hint">Waiting for the taxi to connect…</p>

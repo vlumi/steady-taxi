@@ -47,6 +47,7 @@ const { app, broadcast } = await buildApp({
   crosswalks,
   trafficLights,
   maxSnapDistance: config.maxSnapDistance,
+  recordingsDir: config.recordingsDir,
   webRoot: config.webRoot,
   logger: log,
 });

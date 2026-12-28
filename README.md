@@ -36,6 +36,12 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
 
+## Recording and replaying
+
+**Record** saves the session to a file in `recordings/`, about a megabyte a minute, until it is pressed again. The panel then lists the latest recordings; a link plays one back with a scrubber and speeds up to 8×.
+
+A recording holds the map as well as the session, so it plays without the simulator or the server. To show one on a web page, publish the contents of `web/dist` with the recording beside them and open `index.html?replay=<the recording's file name>`.
+
 For development, `npm run dev --workspace server` and `npm run dev --workspace web` restart on change, and `npm run check` runs the linter, formatter, type checker and tests.
 
 ## Settings
@@ -47,6 +53,7 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 | `BRIDGE_URL`        | `http://127.0.0.1:8765`                    | The car's bridge                                |
 | `BRIDGE_PORT`       | `8765`                                     | Host port the car's bridge is published on      |
 | `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane  |
+| `RECORDINGS_DIR`    | `recordings`                               | Where recordings are written                    |
 | `LOG_LEVEL`         | `info`                                     | Log level of the web app                        |
 
 ## Layout

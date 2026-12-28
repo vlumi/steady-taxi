@@ -3,8 +3,7 @@ import { useMetresFor } from "../map/scale.ts";
 import { patienceLeft, patienceLevel } from "./patience.ts";
 
 /** Pickup and drop-off zones. A waiting ride's drop-off is shown faintly, to plan ahead by. */
-export function RideMarkers({ shift }: { shift: ShiftState }) {
-  const now = Date.now();
+export function RideMarkers({ shift, now }: { shift: ShiftState; now: number }) {
   return (
     <g className="rides">
       {shift.rides.map((ride) =>

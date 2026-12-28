@@ -1,3 +1,6 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CarState } from "@steady-taxi/protocol";
 import { expect, test, vi } from "vitest";
 import { parked } from "../car/carStates.ts";
@@ -77,6 +80,7 @@ async function appWith(state: CarState | null) {
     lanelets: [road],
     crosswalks: [crossing],
     trafficLights: [],
+    recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
     maxSnapDistance: 5,
   });
   return { app, bridge, shift, world, footfall, signals, traffic };
@@ -275,4 +279,24 @@ test("the traffic level is set over HTTP", async () => {
   await app.inject({ method: "PUT", url: "/api/world/traffic", payload: { level: "heavy" } });
 
   expect(traffic.level).toBe("heavy");
+});
+
+test("a recording is started, listed, served and stopped over HTTP", async () => {
+  const { app } = await appWith(parked);
+
+  await app.inject({ method: "POST", url: "/api/recording" });
+  const [name] = (await app.inject({ method: "GET", url: "/api/recordings" })).json();
+  await app.inject({ method: "DELETE", url: "/api/recording" });
+  const file = await app.inject({ method: "GET", url: `/api/recordings/${name}` });
+
+  expect(name).toMatch(/^\d{4}-\d\d-\d\dT/);
+  expect(JSON.parse(file.body.split("\n")[0]!)).toHaveProperty("map.lanelets");
+});
+
+test("a recording's name cannot reach outside the recordings directory", async () => {
+  const { app } = await appWith(parked);
+
+  const response = await app.inject({ method: "GET", url: "/api/recordings/..%2Fpackage" });
+
+  expect(response.statusCode).toBe(400);
 });

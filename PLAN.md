@@ -15,7 +15,7 @@ Over-build first, then try everything and drop what does not work.
 5. **Pedestrians and obstacles.** _Done._ Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects); draw the zebra crossings and walk pedestrians across them.
 6. **Traffic lights.** _Done._ Run the map's signals on a cycle, tell Autoware their state and draw them.
 7. **Traffic.** _Done._ Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.
-8. **A small fleet.** Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
+8. **A small fleet.** _Done._ Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
 9. **Record and replay.** _Done._ Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
 10. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
@@ -41,6 +41,7 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 - A moving object is kept moving by modifying it five times a second with its new pose and speed; the simulator carries it on between updates. A pedestrian walking over a zebra crossing makes the taxi stop with the planning factors `crosswalk` and `run-out`. The sample map has four crossings, all at one junction.
 - Traffic light states go to `/simulator/input/traffic_signals` as a `TrafficLightGroupArray` keyed by the map's regulatory element ids; the simulator's dummy traffic light publisher relays them as if perceived. Sent five times a second, a red light stops the taxi with the planning factor `traffic-signal`. The sample map has ten signal heads at three junctions.
 - The doors are driven through `/api/vehicle/doors/command`, one command per door index; the simulator's dummy doors take about four seconds to open or close. `/api/vehicle/doors/status` is latched.
+- Each taxi is a compose project of its own, so its DDS traffic stays inside its own network namespace and the ROS domain ids need not differ. Two cars were ready 32 s after starting them one after the other. The taxis know of one another only because the server feeds each the others as perceived cars.
 - Traffic is simulated on the server, not by Autoware: cars follow the lane graph and are fed to the simulator as moving dummy objects, the same way as pedestrians. The taxi follows them, and yields to them at junctions with the planning factor `intersection`. Fourteen cars updated five times a second add little load. The cars keep clear of what is in their own lane and obey the lights, but do not yet give way to each other where lanes cross without lights, so two can pass through one another there.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
 

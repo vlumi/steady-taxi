@@ -9,9 +9,9 @@ A browser sandbox where simulated taxis drive on a map. Two things to click: sen
 Over-build first, then try everything and drop what does not work.
 
 1. **One car, one click.** _Done._ One command starts a car and a web app; the page draws the lanelet map and the car, and clicks place the taxi, plan its route and set it off through Autoware's AD API.
-2. **A taxi worth watching.** Drive at the map's speed limits. Show blinkers and brake lights, a taxi livery, the planned path as a line, and the planner's reason whenever the taxi slows or waits.
-3. **ETA.** Remaining distance and time to the destination.
-4. **Passengers.** Ride requests with a pickup and a drop-off area, patience, a fare and a shift score. The taxi never turns round on the spot, so the direction it arrives from matters.
+2. **A taxi worth watching.** _Done._ Drive at the map's speed limits. Show blinkers and brake lights, a taxi livery, the planned path as a line, and the planner's reason whenever the taxi slows or waits.
+3. **ETA.** _Done._ Remaining distance and time to the destination.
+4. **Passengers.** _Done._ Ride requests with a pickup and a drop-off area, patience, a fare and a shift score. The taxi never turns round on the spot, so the direction it arrives from matters.
 5. **Pedestrians and obstacles.** Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects); draw the zebra crossings and walk pedestrians across them.
 6. **Traffic lights.** Run the map's signals on a cycle, tell Autoware their state and draw them.
 7. **Traffic.** Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.

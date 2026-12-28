@@ -116,6 +116,14 @@ test("standing outside the zone picks nobody up", () => {
   expect(shift.snapshot.rides[0]?.status).toBe("waiting");
 });
 
+test("a taxi with only its nose in the zone is served", () => {
+  const shift = startedShift();
+
+  stand(shift, standingAt(12, 0), 10_000, 2);
+
+  expect(shift.snapshot.rides[0]?.status).toBe("riding");
+});
+
 test("setting down in the drop-off zone pays the fare and a tip for a prompt pickup", () => {
   const shift = startedShift();
   stand(shift, standingAt(25, 0), 48_000, 2);
@@ -137,6 +145,25 @@ test("the taxi carries one passenger at a time", () => {
   stand(shift, standingAt(900, 900), 50_000, 5);
 
   expect(shift.snapshot.rides.map((ride) => ride.status)).toEqual(["riding", "waiting"]);
+});
+
+test("a full taxi stopping at another pickup is told why nobody boards", () => {
+  const far = [lane(1, 0), lane(2, 500)];
+  // Each request draws a pickup on lane 1, a drop-off on lane 2 and its spawn interval.
+  const draws = [0, 0, 0.5, 0, 0];
+  let next = 0;
+  const random = () => draws[next++ % draws.length]!;
+  const shift = new Shift(far, { ...rules, minRideDistance: 400 }, random);
+  shift.start(0);
+  shift.tick(1, elsewhere, 0);
+  shift.tick(1, elsewhere, 30_000);
+  stand(shift, standingAt(25, 0), 40_000, 2);
+  shift.tick(1, drivingAt(60, 0), 45_000);
+
+  stand(shift, standingAt(25, 0), 50_000, 5);
+
+  expect(shift.snapshot.rides.map((ride) => ride.status)).toEqual(["riding", "waiting"]);
+  expect(shift.snapshot.lastEvent).toEqual({ at: 50_000, text: "Taxi 1 already has a passenger" });
 });
 
 test("a passenger left waiting gives up", () => {

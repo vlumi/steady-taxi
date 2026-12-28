@@ -39,7 +39,7 @@ async function request(path: string, init: RequestInit) {
 }
 
 const RECONNECT_DELAY_MS = 1000;
-const DISCONNECTED: StreamMessage = { car: null, plan: null };
+const DISCONNECTED: StreamMessage = { car: null, plan: null, eta: null };
 
 export function useStream(): StreamMessage {
   const [message, setMessage] = useState(DISCONNECTED);

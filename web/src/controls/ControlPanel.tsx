@@ -1,4 +1,4 @@
-import type { CarState, Plan } from "@steady-taxi/protocol";
+import type { CarState, Eta, Plan } from "@steady-taxi/protocol";
 import { JourneyButtons } from "./JourneyButtons.tsx";
 import { StatusList } from "./StatusList.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
@@ -7,13 +7,14 @@ import type { Tool } from "./tools.ts";
 type Props = {
   car: CarState | null;
   plan: Plan | null;
+  eta: Eta | null;
   tool: Tool;
   onPick: (tool: Tool) => void;
   run: (action: () => Promise<void>) => void;
   error: string | null;
 };
 
-export function ControlPanel({ car, plan, tool, onPick, run, error }: Props) {
+export function ControlPanel({ car, plan, eta, tool, onPick, run, error }: Props) {
   return (
     <aside className="panel">
       <h1>Steady Taxi</h1>
@@ -21,7 +22,7 @@ export function ControlPanel({ car, plan, tool, onPick, run, error }: Props) {
         <>
           <ToolPicker car={car} plan={plan} tool={tool} onPick={onPick} />
           <JourneyButtons car={car} run={run} />
-          <StatusList car={car} />
+          <StatusList car={car} eta={eta} />
         </>
       ) : (
         <p className="hint">Waiting for the taxi to connect…</p>

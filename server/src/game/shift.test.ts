@@ -1,0 +1,168 @@
+import type { CarState } from "@steady-taxi/protocol";
+import { expect, test } from "vitest";
+import { parked } from "../car/carStates.ts";
+import type { RoadLanelet } from "../map/lanelet2.ts";
+import { DEFAULT_RULES, Shift, type ShiftRules } from "./shift.ts";
+
+const lane = (id: number, y: number): RoadLanelet => ({
+  id,
+  left: [],
+  right: [],
+  centerline: [
+    { x: 0, y, z: 0 },
+    { x: 100, y, z: 0 },
+  ],
+  speedLimit: 10,
+  turn: "straight",
+});
+
+// With random() fixed at 0, every spot is a quarter of the way along the first lane.
+const lanes = [lane(1, 0), lane(2, 500)];
+const SPOT = { x: 25, y: 0 };
+
+const rules: ShiftRules = {
+  ...DEFAULT_RULES,
+  zoneRadius: 10,
+  patience: 100,
+  boarding: 2,
+  maxWaiting: 2,
+  spawnEvery: [30, 30],
+  minRideDistance: 0,
+  baseFare: 5,
+  farePerMetre: 0,
+  topTip: 0.5,
+};
+
+const standingAt = (x: number, y: number): CarState => ({
+  ...parked,
+  pose: { x, y, z: 0, yaw: 0 },
+});
+const drivingAt = (x: number, y: number): CarState => ({ ...standingAt(x, y), speed: 5 });
+const elsewhere = drivingAt(900, 900);
+
+function startedShift() {
+  const shift = new Shift(lanes, rules, () => 0);
+  shift.start(0);
+  shift.tick(elsewhere, 0);
+  return shift;
+}
+
+/** Ticks once a second, as the stream of taxi states would. */
+function stand(shift: Shift, car: CarState, from: number, seconds: number) {
+  for (let s = 0; s <= seconds; s++) shift.tick(car, from + s * 1000);
+}
+
+test("nothing happens before the shift starts", () => {
+  const shift = new Shift(lanes, rules, () => 0);
+
+  shift.tick(elsewhere, 0);
+
+  expect(shift.snapshot).toMatchObject({ running: false, rides: [] });
+});
+
+test("a request appears at once, then at the spawn interval up to the limit", () => {
+  const shift = startedShift();
+  expect(shift.snapshot.rides).toHaveLength(1);
+
+  shift.tick(elsewhere, 29_000);
+  expect(shift.snapshot.rides).toHaveLength(1);
+  shift.tick(elsewhere, 30_000);
+  expect(shift.snapshot.rides).toHaveLength(2);
+  shift.tick(elsewhere, 60_000);
+  expect(shift.snapshot.rides).toHaveLength(2);
+});
+
+test("a request carries its zones, its deadline and its fare", () => {
+  const [ride] = startedShift().snapshot.rides;
+
+  expect(ride).toEqual({
+    id: 1,
+    pickup: SPOT,
+    dropoff: SPOT,
+    status: "waiting",
+    requestedAt: 0,
+    expiresAt: 100_000,
+    fare: 5,
+  });
+});
+
+test("standing in the pickup zone for the boarding time takes the passenger aboard", () => {
+  const shift = startedShift();
+
+  shift.tick(standingAt(30, 4), 10_000);
+  shift.tick(standingAt(30, 4), 11_000);
+  expect(shift.snapshot.rides[0]?.status).toBe("waiting");
+  shift.tick(standingAt(30, 4), 12_000);
+
+  expect(shift.snapshot.rides[0]?.status).toBe("riding");
+  expect(shift.snapshot.lastEvent).toEqual({ at: 12_000, text: "Passenger aboard" });
+});
+
+test("driving through a zone picks nobody up", () => {
+  const shift = startedShift();
+
+  stand(shift, drivingAt(25, 0), 10_000, 5);
+
+  expect(shift.snapshot.rides[0]?.status).toBe("waiting");
+});
+
+test("standing outside the zone picks nobody up", () => {
+  const shift = startedShift();
+
+  stand(shift, standingAt(25, 11), 10_000, 5);
+
+  expect(shift.snapshot.rides[0]?.status).toBe("waiting");
+});
+
+test("setting down in the drop-off zone pays the fare and a tip for a prompt pickup", () => {
+  const shift = startedShift();
+  stand(shift, standingAt(25, 0), 48_000, 2);
+
+  shift.tick(drivingAt(60, 0), 55_000);
+  stand(shift, standingAt(25, 0), 60_000, 2);
+
+  // Picked up with half the patience left: half of the 50% top tip on a fare of 5.
+  expect(shift.snapshot).toMatchObject({ earnings: 6.25, delivered: 1, missed: 0 });
+  expect(shift.snapshot.rides.every((ride) => ride.status === "waiting")).toBe(true);
+  expect(shift.snapshot.lastEvent?.text).toBe("Delivered: +6.25");
+});
+
+test("the taxi carries one passenger at a time", () => {
+  const shift = startedShift();
+  shift.tick(elsewhere, 30_000);
+  stand(shift, standingAt(25, 0), 40_000, 2);
+
+  stand(shift, standingAt(900, 900), 50_000, 5);
+
+  expect(shift.snapshot.rides.map((ride) => ride.status)).toEqual(["riding", "waiting"]);
+});
+
+test("a passenger left waiting gives up", () => {
+  const shift = startedShift();
+
+  shift.tick(elsewhere, 100_000);
+
+  expect(shift.snapshot.rides.some((ride) => ride.id === 1)).toBe(false);
+  expect(shift.snapshot.missed).toBe(1);
+});
+
+test("a passenger aboard never gives up", () => {
+  const shift = startedShift();
+  stand(shift, standingAt(25, 0), 10_000, 2);
+
+  shift.tick(drivingAt(60, 0), 500_000);
+
+  expect(shift.snapshot.rides.find((ride) => ride.id === 1)?.status).toBe("riding");
+});
+
+test("ending the shift clears the requests and keeps the tally", () => {
+  const shift = startedShift();
+  stand(shift, standingAt(25, 0), 48_000, 2);
+  shift.tick(drivingAt(60, 0), 55_000);
+  stand(shift, standingAt(25, 0), 60_000, 2);
+
+  shift.end(70_000);
+
+  expect(shift.snapshot).toMatchObject({ running: false, rides: [], delivered: 1 });
+  expect(shift.snapshot.lastEvent?.text).toBe("Shift over: 1 delivered");
+});

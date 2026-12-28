@@ -42,7 +42,36 @@ export type Plan = { goal: Pose; waypoints: Pose[] };
 /** What is left of the journey: metres, and seconds at the lanes' speed limits. */
 export type Eta = { distance: number; seconds: number };
 
-export type StreamMessage = { car: CarState | null; plan: Plan | null; eta: Eta | null };
+/** A passenger's request: be picked up inside one zone and set down inside another. */
+export type Ride = {
+  id: number;
+  pickup: Point;
+  dropoff: Point;
+  status: "waiting" | "riding";
+  /** Milliseconds since the epoch. A waiting passenger gives up at expiresAt. */
+  requestedAt: number;
+  expiresAt: number;
+  fare: number;
+};
+
+export type ShiftState = {
+  running: boolean;
+  /** Metres from a zone's centre within which the taxi may stop to serve it. */
+  zoneRadius: number;
+  rides: Ride[];
+  earnings: number;
+  delivered: number;
+  missed: number;
+  /** The latest thing that happened, for the page to announce. */
+  lastEvent: { at: number; text: string } | null;
+};
+
+export type StreamMessage = {
+  car: CarState | null;
+  plan: Plan | null;
+  eta: Eta | null;
+  shift: ShiftState;
+};
 
 export type ClickRequest = Point;
 

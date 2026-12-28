@@ -31,6 +31,10 @@ main {
 
 .lanes polygon {
   fill: var(--lane);
+}
+
+.lane-lines polyline {
+  fill: none;
   stroke: var(--lane-edge);
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;

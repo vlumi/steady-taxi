@@ -95,6 +95,7 @@ test("serves lane bounds in two dimensions, rounded to centimetres", async () =>
   expect(response.json().crossings).toHaveLength(1);
   expect(response.json().lanelets[0]).toEqual({
     id: 7,
+    junction: false,
     left: [
       { x: 0, y: 1 },
       { x: 10, y: 1 },

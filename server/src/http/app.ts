@@ -1,7 +1,13 @@
 import { existsSync } from "node:fs";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
-import type { ClickRequest, ErrorResponse, RoadMap, StreamMessage } from "@steady-taxi/protocol";
+import type {
+  ClickRequest,
+  ErrorResponse,
+  Pose,
+  RoadMap,
+  StreamMessage,
+} from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
 import { Car, NotReadyError } from "../car/car.ts";
@@ -18,12 +24,10 @@ export type AppOptions = {
 
 class OffRoadError extends Error {}
 
-const clickSchema = {
-  body: {
-    type: "object",
-    required: ["x", "y"],
-    properties: { x: { type: "number" }, y: { type: "number" } },
-  },
+const point = {
+  type: "object",
+  required: ["x", "y"],
+  properties: { x: { type: "number" }, y: { type: "number" } },
 };
 
 export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger }: AppOptions) {
@@ -40,10 +44,10 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
     })),
   };
 
-  const lanePosesAt = (click: ClickRequest) => {
-    const [nearest, ...others] = lanePosesNear(lanelets, click, maxSnapDistance);
+  const lanePoseAt = (click: ClickRequest) => {
+    const [nearest] = lanePosesNear(lanelets, click, maxSnapDistance);
     if (!nearest) throw new OffRoadError("no lane near that point");
-    return [nearest.pose, ...others.map((lanePose) => lanePose.pose)] as const;
+    return nearest.pose;
   };
 
   app.setErrorHandler<Error>((error, request, reply) => {
@@ -54,26 +58,36 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
 
   app.get("/api/map", () => roadMap);
 
-  app.post<{ Body: ClickRequest }>(
-    "/api/car/position",
-    { schema: clickSchema },
-    async (request) => {
-      const [pose] = lanePosesAt(request.body);
-      await car.place(pose);
-      request.log.info({ pose }, "car placed");
-      return pose;
-    },
+  app.get<{ Querystring: ClickRequest }>(
+    "/api/map/lane-pose",
+    { schema: { querystring: point } },
+    (request) => lanePoseAt(request.query),
   );
 
-  app.post<{ Body: ClickRequest }>(
-    "/api/car/destination",
-    { schema: clickSchema },
-    async (request) => {
-      const goal = await car.driveToFirstAccepted(lanePosesAt(request.body));
-      request.log.info({ goal }, "car sent");
-      return goal;
-    },
-  );
+  const onLaneClick = (path: string, act: (pose: Pose) => Promise<void>) =>
+    app.post<{ Body: ClickRequest }>(path, { schema: { body: point } }, async (request) => {
+      const pose = lanePoseAt(request.body);
+      await act(pose);
+      request.log.info({ pose }, path);
+      return pose;
+    });
+  onLaneClick("/api/car/position", (pose) => car.place(pose));
+  onLaneClick("/api/car/destination", (pose) => car.setDestination(pose));
+  onLaneClick("/api/car/waypoints", (pose) => car.addWaypoint(pose));
+
+  const onCommand = (method: "POST" | "DELETE", path: string, act: () => Promise<void>) =>
+    app.route({
+      method,
+      url: path,
+      handler: async (request, reply) => {
+        await act();
+        request.log.info(`${method} ${path}`);
+        reply.status(204);
+      },
+    });
+  onCommand("POST", "/api/car/go", () => car.go());
+  onCommand("POST", "/api/car/stop", () => car.stop());
+  onCommand("DELETE", "/api/car/route", () => car.clearRoute());
 
   const streams = new Set<{ send(data: string): void }>();
   app.get("/api/stream", { websocket: true }, (socket) => {
@@ -81,7 +95,7 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
     socket.on("close", () => streams.delete(socket));
   });
   const broadcast = () => {
-    const message = JSON.stringify({ car: car.state, goal: car.goal } satisfies StreamMessage);
+    const message = JSON.stringify({ car: car.state, plan: car.plan } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };
 

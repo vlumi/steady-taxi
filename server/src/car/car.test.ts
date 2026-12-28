@@ -1,9 +1,10 @@
 import type { CarState, Pose } from "@steady-taxi/protocol";
 import { expect, test, vi } from "vitest";
-import { CommandError, type Bridge } from "./bridge.ts";
+import type { Bridge } from "./bridge.ts";
 import { Car, NotReadyError } from "./car.ts";
 
 const goal: Pose = { x: 1, y: 2, z: 3, yaw: 0 };
+const via: Pose = { x: 5, y: 6, z: 3, yaw: 1 };
 
 const parked: CarState = {
   pose: { x: 0, y: 0, z: 0, yaw: 0 },
@@ -11,100 +12,170 @@ const parked: CarState = {
   localization: "initialized",
   routing: "unset",
   operationMode: "stop",
-  autonomousAvailable: true,
+  autonomousAvailable: false,
   motion: "stopped",
   routeLanelets: [],
 };
+const routed: CarState = { ...parked, routing: "set", autonomousAvailable: true };
+const driving: CarState = { ...routed, operationMode: "autonomous", motion: "moving" };
 
 function carIn(state: CarState | null) {
   const calls: string[] = [];
   const record = (name: string) => vi.fn(async () => void calls.push(name));
-  const bridge: Bridge = {
+  const bridge = {
     initialize: record("initialize"),
     setRoute: record("setRoute"),
     changeRoute: record("changeRoute"),
     clearRoute: record("clearRoute"),
     engage: record("engage"),
-  };
+    stop: record("stop"),
+  } satisfies Bridge;
   const car = new Car(bridge, 50);
   car.state = state;
   return { car, calls, bridge };
 }
 
-test("a parked car gets a route and is engaged", async () => {
+test("a destination gives a parked taxi a route without setting it off", async () => {
   const { car, calls } = carIn(parked);
 
-  await car.driveTo(goal);
+  await car.setDestination(goal);
 
-  expect(calls).toEqual(["setRoute", "engage"]);
-  expect(car.goal).toEqual(goal);
+  expect(calls).toEqual(["setRoute"]);
+  expect(car.plan).toEqual({ goal, waypoints: [] });
 });
 
-test("a car that has arrived clears its old route first", async () => {
+test("a taxi that has arrived clears its old route first", async () => {
   const { car, calls } = carIn({ ...parked, routing: "arrived" });
 
-  await car.driveTo(goal);
+  await car.setDestination(goal);
 
-  expect(calls).toEqual(["clearRoute", "setRoute", "engage"]);
+  expect(calls).toEqual(["clearRoute", "setRoute"]);
 });
 
-test("a car that is driving is rerouted without being engaged again", async () => {
-  const { car, calls } = carIn({
-    ...parked,
-    routing: "set",
-    operationMode: "autonomous",
-    autonomousAvailable: false,
-  });
+test("a taxi that already has a route is rerouted", async () => {
+  const { car, calls } = carIn(driving);
 
-  await car.driveTo(goal);
+  await car.setDestination(goal);
 
   expect(calls).toEqual(["changeRoute"]);
 });
 
-test("engaging waits for autonomous mode to become available", async () => {
-  const { car, calls } = carIn({ ...parked, autonomousAvailable: false });
+test("a new destination drops the waypoints of the old one", async () => {
+  const { car } = carIn(routed);
+  await car.setDestination(goal);
+  await car.addWaypoint(via);
 
-  const driving = car.driveTo(goal);
-  await vi.waitFor(() => expect(calls).toEqual(["setRoute"]));
-  car.state = { ...parked, routing: "set" };
-  await driving;
+  await car.setDestination(via);
 
-  expect(calls).toEqual(["setRoute", "engage"]);
+  expect(car.plan).toEqual({ goal: via, waypoints: [] });
 });
 
-test("gives up when autonomous mode never becomes available", async () => {
-  const { car } = carIn({ ...parked, autonomousAvailable: false });
+test("waypoints are visited in the order they were added", async () => {
+  const { car, bridge } = carIn(routed);
+  await car.setDestination(goal);
 
-  await expect(car.driveTo(goal)).rejects.toThrow("did not become available");
+  await car.addWaypoint(via);
+  await car.addWaypoint(goal);
+
+  expect(bridge.changeRoute).toHaveBeenLastCalledWith({ goal, waypoints: [via, goal] });
 });
 
-test("a car without a position cannot be sent anywhere", async () => {
-  const { car, calls } = carIn({ ...parked, localization: "uninitialized" });
+test("a waypoint needs a destination", async () => {
+  const { car, calls } = carIn(parked);
 
-  await expect(car.driveTo(goal)).rejects.toThrow(NotReadyError);
+  await expect(car.addWaypoint(via)).rejects.toThrow("set a destination first");
   expect(calls).toEqual([]);
 });
 
-test("a disconnected car cannot be placed", async () => {
+test("a refused route leaves the plan as it was", async () => {
+  const { car, bridge } = carIn(routed);
+  await car.setDestination(goal);
+  bridge.changeRoute.mockRejectedValueOnce(new Error("The planned route is empty."));
+
+  await expect(car.addWaypoint(via)).rejects.toThrow("planned route is empty");
+
+  expect(car.plan).toEqual({ goal, waypoints: [] });
+});
+
+test("a taxi without a position cannot be given a destination", async () => {
+  const { car, calls } = carIn({ ...parked, localization: "uninitialized" });
+
+  await expect(car.setDestination(goal)).rejects.toThrow(NotReadyError);
+  expect(calls).toEqual([]);
+});
+
+test("go engages a routed taxi", async () => {
+  const { car, calls } = carIn(routed);
+
+  await car.go();
+
+  expect(calls).toEqual(["engage"]);
+});
+
+test("go waits for autonomous mode to become available", async () => {
+  const { car, calls } = carIn({ ...routed, autonomousAvailable: false });
+
+  const going = car.go();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(calls).toEqual([]);
+  car.state = routed;
+  await going;
+
+  expect(calls).toEqual(["engage"]);
+});
+
+test("go gives up when autonomous mode never becomes available", async () => {
+  const { car } = carIn({ ...routed, autonomousAvailable: false });
+
+  await expect(car.go()).rejects.toThrow("did not become available");
+});
+
+test("go does nothing to a taxi that is already driving", async () => {
+  const { car, calls } = carIn(driving);
+
+  await car.go();
+
+  expect(calls).toEqual([]);
+});
+
+test("go needs a route", async () => {
+  const { car } = carIn(parked);
+
+  await expect(car.go()).rejects.toThrow("no route");
+});
+
+test("clearing the route of a driving taxi stops it first", async () => {
+  const { car, calls, bridge } = carIn(driving);
+  bridge.stop.mockImplementationOnce(async () => {
+    calls.push("stop");
+    car.state = { ...routed, operationMode: "stop", motion: "stopped" };
+  });
+  await car.setDestination(goal);
+
+  await car.clearRoute();
+
+  expect(calls).toEqual(["changeRoute", "stop", "clearRoute"]);
+  expect(car.plan).toBeNull();
+});
+
+test("clearing when there is no route asks nothing of the car", async () => {
+  const { car, calls } = carIn(parked);
+
+  await car.clearRoute();
+
+  expect(calls).toEqual([]);
+});
+
+test("placing a routed taxi drops its route before moving it", async () => {
+  const { car, calls } = carIn(routed);
+
+  await car.place(goal);
+
+  expect(calls).toEqual(["clearRoute", "initialize"]);
+});
+
+test("a disconnected taxi cannot be placed", async () => {
   const { car } = carIn(null);
 
   await expect(car.place(goal)).rejects.toThrow(NotReadyError);
-});
-
-test("falls back to the next goal when the planner refuses one", async () => {
-  const { car, bridge } = carIn(parked);
-  const oncoming: Pose = { x: 1, y: 5, z: 3, yaw: Math.PI };
-  vi.mocked(bridge.setRoute).mockRejectedValueOnce(new CommandError("The planned route is empty."));
-
-  const accepted = await car.driveToFirstAccepted([oncoming, goal]);
-
-  expect(accepted).toEqual(goal);
-  expect(car.goal).toEqual(goal);
-});
-
-test("reports the planner's refusal when no goal is accepted", async () => {
-  const { car, bridge } = carIn(parked);
-  vi.mocked(bridge.setRoute).mockRejectedValue(new CommandError("The planned route is empty."));
-
-  await expect(car.driveToFirstAccepted([goal, goal])).rejects.toThrow("planned route is empty");
 });

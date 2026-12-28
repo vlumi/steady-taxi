@@ -22,7 +22,9 @@ A browser sandbox where simulated taxis drive on a map. Two things to click: sen
 - The image has no rosbridge, and the AD API's own HTTP adapter serves only the interface version. It does ship rclpy and tornado, so `sim/bridge/bridge.py` runs unmodified in a second container that shares the car's network namespace.
 - The whole drive goes through the AD API: `localization/initialize`, `routing/set_route_points`, `operation_mode/change_to_autonomous`.
 - A new goal depends on the route state. While driving, `change_route_points` reroutes, and is refused when the new route is not safe. After arrival the mode falls back to stop, and the old route has to be cleared before a new one is set and the car engaged again. `clear_route` is refused while the route is in use.
-- The planner refuses a goal on a lane it cannot reach, such as the oncoming lane of a road with no way round. The server offers it each lane near the click, nearest first.
+- The planner refuses a goal on a lane it cannot reach, such as the oncoming lane of a road with no way round, and it never turns the car round on the spot. The page previews the lane and direction a click would use, and the taxi can be placed again at any time.
+- `change_route_points` also works on a route that is set but not yet driven. `change_to_stop` brakes to a halt and keeps the route, and after it `clear_route` is accepted. `localization/initialize` moves an already placed car, but leaves a stale route behind, so the route is cleared first.
+- `set_route_points` takes waypoints, visited in order before the goal.
 - The bridge reports ready (localization state published, AD API services up) about 15 s after `docker compose up`, with the image already pulled.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
 

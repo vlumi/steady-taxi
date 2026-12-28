@@ -15,7 +15,15 @@ npm install
 npm start
 ```
 
-This starts the car, waits until its Autoware stack answers, builds the page and serves it at <http://127.0.0.1:3000>. The first click on a lane places the taxi; every click after that sends it there. Drag to pan, scroll to zoom. `npm stop` shuts the car down.
+This starts the car, waits until its Autoware stack answers, builds the page and serves it at <http://127.0.0.1:3000>. `npm stop` shuts the car down.
+
+The panel says what a click on the map will do, and a faint marker under the pointer shows the exact lane and direction it would use:
+
+- **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
+- **Destination** sets where the taxi should go. It does not move until you press **Go**.
+- **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
+
+**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
 
 It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
 

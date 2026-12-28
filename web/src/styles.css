@@ -50,52 +50,125 @@ main {
 }
 
 .goal circle {
-  fill: none;
+  fill: var(--ground);
   stroke: var(--taxi);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
 
-.goal path {
+.goal path,
+.waypoint path {
   fill: var(--taxi);
 }
 
-.status {
+.waypoint text {
+  fill: var(--ink);
+  font-size: 1.6px;
+  text-anchor: middle;
+}
+
+.ghost {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.panel {
   position: absolute;
   top: 1rem;
   left: 1rem;
-  width: 15rem;
+  width: 17rem;
   padding: 1rem;
   border-radius: 0.5rem;
-  background: rgb(18 23 31 / 85%);
+  background: rgb(18 23 31 / 90%);
 }
 
-.status h1 {
-  margin: 0 0 0.5rem;
+.panel h1 {
+  margin: 0 0 0.75rem;
   font-size: 1.1rem;
 }
 
-.status .hint {
-  margin: 0 0 0.75rem;
+.panel h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: normal;
   color: var(--ink-dim);
 }
 
-.status dl {
+.panel .hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+}
+
+.panel button {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--lane-edge);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.panel button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.panel button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tools {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.tools button {
+  flex: 1;
+}
+
+.tools button[aria-checked="true"] {
+  border-color: var(--taxi);
+  background: var(--taxi);
+  color: var(--ground);
+}
+
+.journey {
+  display: flex;
+  gap: 0.3rem;
+  margin: 1rem 0;
+}
+
+.journey button {
+  flex: 1;
+}
+
+.journey .primary:not(:disabled) {
+  border-color: var(--route);
+  background: var(--route);
+}
+
+.panel dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.25rem 1rem;
   margin: 0;
+  font-size: 0.9rem;
 }
 
-.status dt {
+.panel dt {
   color: var(--ink-dim);
 }
 
-.status dd {
+.panel dd {
   margin: 0;
 }
 
-.status .error {
+.panel .error {
   margin: 0.75rem 0 0;
   color: var(--alert);
+  font-size: 0.9rem;
 }

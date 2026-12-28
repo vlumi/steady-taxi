@@ -1,76 +1,91 @@
-import type { CarState, Pose } from "@steady-taxi/protocol";
+import type { CarState, Plan, Pose } from "@steady-taxi/protocol";
 import { CommandError, type Bridge } from "./bridge.ts";
 
 const POLL_MS = 100;
 
+/** The command makes no sense in the car's current state. */
 export class NotReadyError extends Error {}
 
 /** One taxi: its latest known state and the AD API sequences that move it. */
 export class Car {
   state: CarState | null = null;
-  goal: Pose | null = null;
+  plan: Plan | null = null;
 
   private readonly bridge: Bridge;
-  private readonly engageTimeoutMs: number;
+  private readonly timeoutMs: number;
 
-  constructor(bridge: Bridge, engageTimeoutMs = 15000) {
+  constructor(bridge: Bridge, timeoutMs = 15000) {
     this.bridge = bridge;
-    this.engageTimeoutMs = engageTimeoutMs;
+    this.timeoutMs = timeoutMs;
   }
 
-  get placed() {
-    return this.state?.localization === "initialized";
-  }
-
+  /** Puts the taxi at a pose, wherever it was; any route it had is dropped. */
   async place(pose: Pose) {
-    this.requireState();
+    this.connected();
+    await this.clearRoute();
     await this.bridge.initialize(pose);
   }
 
-  async driveTo(goal: Pose) {
-    const state = this.requireState();
-    if (!this.placed) throw new NotReadyError("the car has no position yet");
+  async setDestination(goal: Pose) {
+    await this.follow({ goal, waypoints: [] });
+  }
+
+  async addWaypoint(waypoint: Pose) {
+    if (!this.plan) throw new NotReadyError("set a destination first");
+    await this.follow({ ...this.plan, waypoints: [...this.plan.waypoints, waypoint] });
+  }
+
+  async go() {
+    if (this.connected().routing !== "set") throw new NotReadyError("the taxi has no route");
+    await this.until(
+      (state) => state.autonomousAvailable || state.operationMode === "autonomous",
+      "autonomous mode did not become available",
+    );
+    if (this.state?.operationMode !== "autonomous") await this.bridge.engage();
+  }
+
+  async stop() {
+    this.connected();
+    await this.bridge.stop();
+  }
+
+  async clearRoute() {
+    const state = this.connected();
+    this.plan = null;
+    if (state.routing === "unset" || state.routing === "unknown") return;
+    if (state.operationMode === "autonomous" || state.motion !== "stopped") {
+      await this.bridge.stop();
+      await this.until(
+        (state) => state.operationMode === "stop" && state.motion === "stopped",
+        "the taxi did not stop",
+      );
+    }
+    await this.bridge.clearRoute();
+  }
+
+  private async follow(plan: Plan) {
+    const state = this.connected();
+    if (state.localization !== "initialized") throw new NotReadyError("place the taxi first");
 
     if (state.routing === "set" || state.routing === "changing") {
-      await this.bridge.changeRoute(goal);
+      await this.bridge.changeRoute(plan);
     } else {
       if (state.routing === "arrived") await this.bridge.clearRoute();
-      await this.bridge.setRoute(goal);
+      await this.bridge.setRoute(plan);
     }
-    this.goal = goal;
-
-    await this.engageWhenAvailable();
+    this.plan = plan;
   }
 
-  /** Drives to the first goal the car accepts, e.g. the nearest lane it can route to. */
-  async driveToFirstAccepted(goals: readonly Pose[]) {
-    let refusal: unknown = new NotReadyError("no goal given");
-    for (const goal of goals) {
-      try {
-        await this.driveTo(goal);
-        return goal;
-      } catch (error) {
-        if (!(error instanceof CommandError)) throw error;
-        refusal = error;
-      }
-    }
-    throw refusal;
-  }
-
-  private async engageWhenAvailable() {
-    const deadline = Date.now() + this.engageTimeoutMs;
-    while (this.state?.operationMode !== "autonomous") {
-      if (this.state?.autonomousAvailable) {
-        await this.bridge.engage();
-        return;
-      }
-      if (Date.now() > deadline) throw new CommandError("autonomous mode did not become available");
+  private async until(reached: (state: CarState) => boolean, failure: string) {
+    const deadline = Date.now() + this.timeoutMs;
+    while (!reached(this.connected())) {
+      if (Date.now() > deadline) throw new CommandError(failure);
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
   }
 
-  private requireState() {
-    if (!this.state) throw new NotReadyError("the car is not connected");
+  private connected() {
+    if (!this.state) throw new NotReadyError("the taxi is not connected");
     return this.state;
   }
 }

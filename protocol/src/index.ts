@@ -21,7 +21,10 @@ export type CarState = {
   routeLanelets: number[];
 };
 
-export type StreamMessage = { car: CarState | null; goal: Pose | null };
+/** Where the taxi has been told to go: through the waypoints in order, then to the goal. */
+export type Plan = { goal: Pose; waypoints: Pose[] };
+
+export type StreamMessage = { car: CarState | null; plan: Plan | null };
 
 export type ClickRequest = Point;
 

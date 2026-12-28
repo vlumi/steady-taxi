@@ -1,6 +1,7 @@
 import type { Point, RoadMap } from "@steady-taxi/protocol";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { LaneletLayer } from "./LaneletLayer.tsx";
+import { MapScale } from "./scale.ts";
 import { useElementSize } from "./useElementSize.ts";
 import { fitTo, panBy, toMap, viewBoxOf, zoomAt, type Viewport } from "./viewport.ts";
 
@@ -11,10 +12,11 @@ type Props = {
   roadMap: RoadMap;
   routeLanelets: number[];
   onClick: (point: Point) => void;
+  onHover: (point: Point | null) => void;
   children?: ReactNode;
 };
 
-export function MapView({ roadMap, routeLanelets, onClick, children }: Props) {
+export function MapView({ roadMap, routeLanelets, onClick, onHover, children }: Props) {
   const [ref, size] = useElementSize<SVGSVGElement>();
   const [view, setView] = useState<Viewport | null>(null);
   const drag = useRef<{ last: Point; travelled: number } | null>(null);
@@ -53,7 +55,10 @@ export function MapView({ roadMap, routeLanelets, onClick, children }: Props) {
   };
 
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (!drag.current) return;
+    if (!drag.current) {
+      if (view && size) onHover(toMap(view, size, pixelOf(event, event.currentTarget)));
+      return;
+    }
     const delta = {
       x: event.clientX - drag.current.last.x,
       y: event.clientY - drag.current.last.y,
@@ -77,12 +82,13 @@ export function MapView({ roadMap, routeLanelets, onClick, children }: Props) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerLeave={() => onHover(null)}
     >
       {view && (
         <>
           <LaneletLayer lanelets={roadMap.lanelets} className="lanes" />
           <LaneletLayer lanelets={route} className="route" />
-          {children}
+          <MapScale value={view.metresPerPixel}>{children}</MapScale>
         </>
       )}
     </svg>

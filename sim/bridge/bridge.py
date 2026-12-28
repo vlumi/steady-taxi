@@ -173,7 +173,10 @@ def initialize_request(car, body):
 
 
 def route_request(car, body):
-    request = SetRoutePoints.Request(goal=pose_of(body))
+    request = SetRoutePoints.Request(
+        goal=pose_of(body),
+        waypoints=[pose_of(waypoint) for waypoint in body.get("waypoints", [])],
+    )
     stamp(request.header, car)
     return request
 

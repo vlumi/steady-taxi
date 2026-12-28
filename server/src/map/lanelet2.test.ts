@@ -47,3 +47,32 @@ test("skips a lanelet whose bound is missing", () => {
 
   expect(parseRoadLanelets(broken, degreesAsMetres)).toEqual([]);
 });
+
+test("a bound stored against the direction of travel is turned round", () => {
+  const rightReversed = `<osm>
+    ${node(1, 0, 2)}${node(2, 10, 2)}${node(3, 0, 0)}${node(4, 10, 0)}
+    ${way(10, 1, 2)}${way(11, 4, 3)}
+    ${lanelet(100, 10, 11)}
+  </osm>`;
+
+  const [road] = parseRoadLanelets(rightReversed, degreesAsMetres);
+
+  expect(road?.right.map((p) => p.x)).toEqual([0, 10]);
+  expect(road?.centerline.map((p) => [p.x, p.y])).toEqual([
+    [0, 1],
+    [10, 1],
+  ]);
+});
+
+test("travel keeps the left bound on the left even when it is the one stored backwards", () => {
+  const leftReversed = `<osm>
+    ${node(1, 0, 2)}${node(2, 10, 2)}${node(3, 0, 0)}${node(4, 10, 0)}
+    ${way(10, 2, 1)}${way(11, 3, 4)}
+    ${lanelet(100, 10, 11)}
+  </osm>`;
+
+  const [road] = parseRoadLanelets(leftReversed, degreesAsMetres);
+
+  expect(road?.left.map((p) => p.x)).toEqual([0, 10]);
+  expect(road?.centerline.map((p) => p.x)).toEqual([0, 10]);
+});

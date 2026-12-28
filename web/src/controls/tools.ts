@@ -13,7 +13,8 @@ export type Tool = "place" | "destination" | "waypoint" | "parkedCar" | "pedestr
 type ToolSpec = {
   label: string;
   hint: string;
-  click: (point: Point) => Promise<void>;
+  /** Acts at a point; the taxi's tools act on the given taxi. */
+  click: (point: Point, taxi: number) => Promise<void>;
   /** Why the tool cannot be used right now, if it cannot. */
   unavailable: (car: CarState, plan: Plan | null) => string | null;
 };

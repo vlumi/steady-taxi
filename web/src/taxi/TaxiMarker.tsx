@@ -48,8 +48,15 @@ export function TaxiMarker({
   lights = UNLIT,
   forHire = true,
   headlights = false,
+  label,
   ...props
-}: MarkerProps & { lights?: TaxiLights; forHire?: boolean; headlights?: boolean }) {
+}: MarkerProps & {
+  lights?: TaxiLights;
+  forHire?: boolean;
+  headlights?: boolean;
+  /** A number to tell the taxi from others, drawn upright above it. */
+  label?: number;
+}) {
   const scale = Math.max(1, useMetresFor(MIN_LENGTH_PX) / LENGTH);
   const centre = (REAR + FRONT) / 2;
   const blinking = (side: "left" | "right") =>
@@ -135,6 +142,16 @@ export function TaxiMarker({
             <circle className={blinking("right")} cx={x} cy={HALF - 0.12} r={0.2} />
           </g>
         ))}
+        {label !== undefined && (
+          <text
+            className="taxi-number"
+            x={centre}
+            y={-HALF - 0.9}
+            transform={`rotate(${(props.pose.yaw * 180) / Math.PI} ${centre} ${-HALF - 0.9})`}
+          >
+            {label}
+          </text>
+        )}
       </g>
     </At>
   );

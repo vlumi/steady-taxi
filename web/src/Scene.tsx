@@ -1,4 +1,4 @@
-import type { Point, RoadMap, StreamMessage } from "@steady-taxi/protocol";
+import type { CarState, Point, Pose, RoadMap, StreamMessage, Taxi } from "@steady-taxi/protocol";
 import type { ReactNode } from "react";
 import { MapView } from "./map/MapView.tsx";
 import { GoalMarker, WaypointMarker } from "./map/markers.tsx";
@@ -11,6 +11,8 @@ import { SignalLayer } from "./world/SignalLayer.tsx";
 type Props = {
   roadMap: RoadMap;
   message: StreamMessage;
+  /** The taxi whose route and trail are shown and which the view follows. */
+  selected: number;
   night: boolean;
   following: boolean;
   onLetGo: () => void;
@@ -27,6 +29,7 @@ const ignore = () => {};
 export function Scene({
   roadMap,
   message,
+  selected,
   night,
   following,
   onLetGo,
@@ -35,37 +38,57 @@ export function Scene({
   onHover = ignore,
   children,
 }: Props) {
-  const { car, plan, shift, objects, signals } = message;
-  const placed = car?.localization === "initialized";
-  const trail = useTrail(placed ? (car?.pose ?? null) : null);
-  const aboard = shift.rides.some((ride) => ride.status === "riding");
-  const showPlan = plan && car && car.routing !== "unset" && car.routing !== "unknown";
+  const { taxis, shift, objects, signals } = message;
+  const placed = taxis.filter(isPlaced);
+  const chosen = placed.find((taxi) => taxi.id === selected);
+  const trail = useTrail(chosen?.car.pose ?? null);
+  const carrying = new Set(shift.rides.map((ride) => ride.taxi));
 
   return (
     <MapView
       roadMap={roadMap}
-      routeLanelets={car?.routeLanelets ?? []}
+      routeLanelets={chosen?.car.routeLanelets ?? []}
       onClick={onClick}
       onHover={onHover}
-      follow={following && placed ? (car?.pose ?? null) : null}
+      follow={following ? (chosen?.car.pose ?? null) : null}
       onLetGo={onLetGo}
     >
       <Line className="trail" points={trail.map(({ x, y }) => [x, y])} />
       <SignalLayer lights={roadMap.trafficLights} signals={signals} />
       <RideMarkers shift={shift} now={now} />
-      {car && car.routing === "set" && <Line className="path" points={car.path} />}
+      {placed.map(({ id, car, plan }) => (
+        <g key={id} className={id === selected ? undefined : "other-taxi"}>
+          {car.routing === "set" && <Line className="path" points={car.path} />}
+          {plan && car.routing !== "unset" && (
+            <>
+              {plan.waypoints.map((waypoint, i) => (
+                <WaypointMarker key={i} pose={waypoint} label={i + 1} />
+              ))}
+              <GoalMarker pose={plan.goal} />
+            </>
+          )}
+        </g>
+      ))}
       <ObjectMarkers objects={objects} />
-      {showPlan &&
-        plan.waypoints.map((waypoint, i) => (
-          <WaypointMarker key={i} pose={waypoint} label={i + 1} />
-        ))}
-      {showPlan && <GoalMarker pose={plan.goal} />}
-      {car?.pose && placed && (
-        <TaxiMarker pose={car.pose} lights={lightsOf(car)} forHire={!aboard} headlights={night} />
-      )}
+      {placed.map(({ id, car }) => (
+        <TaxiMarker
+          key={id}
+          pose={car.pose}
+          lights={lightsOf(car)}
+          forHire={!carrying.has(id)}
+          headlights={night}
+          label={taxis.length > 1 ? id : undefined}
+        />
+      ))}
       {children}
     </MapView>
   );
+}
+
+type PlacedTaxi = Taxi & { car: CarState & { pose: Pose } };
+
+function isPlaced(taxi: Taxi): taxi is PlacedTaxi {
+  return taxi.car?.localization === "initialized" && taxi.car.pose !== null;
 }
 
 function Line({ className, points }: { className: string; points: [number, number][] }) {

@@ -412,24 +412,57 @@ main {
   pointer-events: none;
 }
 
-.follow {
+.view-controls {
   position: absolute;
   bottom: 1rem;
   left: 50%;
   translate: -50% 0;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.view-controls button {
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--lane-edge);
+  border: 1px solid #56637a;
   border-radius: 999px;
   background: rgb(18 23 31 / 90%);
-  color: var(--ink);
+  color: #e8edf4;
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
 }
 
-.follow[aria-pressed="true"] {
+.view-controls button[aria-pressed="true"] {
   border-color: var(--taxi);
   color: var(--taxi);
+}
+
+main[data-theme="day"] {
+  --ground: #d5ddcf;
+  --lane: #8b929c;
+  --lane-edge: #f1f3f5;
+  --route: #1f8f80;
+}
+
+main[data-theme="day"] .panel {
+  --ground: #1d2430;
+  --lane: #3a4556;
+  --lane-edge: #56637a;
+}
+
+main {
+  background: var(--ground);
+}
+
+.taxi .beam {
+  fill: #fff6c9;
+  fill-opacity: 0.16;
+}
+
+.taxi .door {
+  stroke: var(--taxi);
+  stroke-width: 0.14;
+  stroke-linecap: round;
 }
 
 .panel details {
@@ -446,4 +479,9 @@ main {
 
 .panel details section {
   margin-top: 0.6rem;
+}
+
+main[data-theme="day"] .zone text,
+main[data-theme="day"] .waypoint text {
+  fill: #1b1b1f;
 }

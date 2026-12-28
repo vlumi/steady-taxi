@@ -66,11 +66,22 @@ export type ShiftState = {
   lastEvent: { at: number; text: string } | null;
 };
 
+/** Something else on the road, which the taxi perceives: metres, radians, metres per second. */
+export type WorldObject = Pose & {
+  id: number;
+  kind: "car" | "pedestrian";
+  speed: number;
+  length: number;
+  width: number;
+  height: number;
+};
+
 export type StreamMessage = {
   car: CarState | null;
   plan: Plan | null;
   eta: Eta | null;
   shift: ShiftState;
+  objects: WorldObject[];
 };
 
 export type ClickRequest = Point;

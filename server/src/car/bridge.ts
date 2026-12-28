@@ -1,4 +1,4 @@
-import type { CarState, Plan, Pose } from "@steady-taxi/protocol";
+import type { CarState, Plan, Pose, WorldObject } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
 
 type CommandResult = { success: boolean; code: number; message: string };
@@ -13,12 +13,14 @@ export type Bridge = {
   clearRoute(): Promise<void>;
   engage(): Promise<void>;
   stop(): Promise<void>;
+  /** Makes the objects the car perceives exactly these. */
+  syncObjects(objects: WorldObject[]): Promise<void>;
 };
 
 export function connectBridge(baseUrl: string): Bridge {
-  const command = async (path: string, body?: unknown) => {
+  const command = async (path: string, body?: unknown, method = "POST") => {
     const response = await fetch(new URL(path, baseUrl), {
-      method: "POST",
+      method,
       body: JSON.stringify(body ?? {}),
     });
     const result = (await response.json()) as CommandResult;
@@ -32,6 +34,7 @@ export function connectBridge(baseUrl: string): Bridge {
     clearRoute: () => command("/route/clear"),
     engage: () => command("/engage"),
     stop: () => command("/stop"),
+    syncObjects: (objects) => command("/objects", objects, "PUT"),
   };
 }
 

@@ -7,6 +7,7 @@ import type {
   Pose,
   RoadMap,
   StreamMessage,
+  WorldObject,
 } from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
@@ -15,10 +16,12 @@ import { estimateArrival } from "../car/eta.ts";
 import type { Shift } from "../game/shift.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
+import type { World } from "../world/world.ts";
 
 export type AppOptions = {
   car: Car;
   shift: Shift;
+  world: World;
   lanelets: RoadLanelet[];
   maxSnapDistance: number;
   webRoot?: string;
@@ -26,6 +29,9 @@ export type AppOptions = {
 };
 
 class OffRoadError extends Error {}
+
+/** How far, in metres, a click may be from the object it removes. */
+const REMOVAL_REACH = 5;
 
 const point = {
   type: "object",
@@ -36,6 +42,7 @@ const point = {
 export async function buildApp({
   car,
   shift,
+  world,
   lanelets,
   maxSnapDistance,
   webRoot,
@@ -103,6 +110,26 @@ export async function buildApp({
   onCommand("POST", "/api/shift", async () => shift.start(Date.now()));
   onCommand("DELETE", "/api/shift", async () => shift.end(Date.now()));
 
+  const onWorldClick = (path: string, kind: WorldObject["kind"]) =>
+    app.post<{ Body: ClickRequest }>(path, { schema: { body: point } }, (request) => {
+      const { z, yaw } = lanePoseAt(request.body);
+      const object = world.place(kind, { ...request.body, z, yaw });
+      request.log.info({ object }, path);
+      return object;
+    });
+  onWorldClick("/api/world/cars", "car");
+  onWorldClick("/api/world/pedestrians", "pedestrian");
+
+  app.delete<{ Querystring: Partial<ClickRequest> }>(
+    "/api/world/objects",
+    async (request, reply) => {
+      const { x, y } = request.query;
+      if (x === undefined || y === undefined) world.clear();
+      else world.removeNear({ x: Number(x), y: Number(y) }, REMOVAL_REACH);
+      reply.status(204);
+    },
+  );
+
   const streams = new Set<{ send(data: string): void }>();
   app.get("/api/stream", { websocket: true }, (socket) => {
     streams.add(socket);
@@ -114,6 +141,7 @@ export async function buildApp({
       plan: car.plan,
       eta: car.state && estimateArrival(car.state, laneletsById),
       shift: shift.snapshot,
+      objects: world.objects,
     } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };

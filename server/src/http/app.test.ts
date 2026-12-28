@@ -5,6 +5,7 @@ import type { Bridge } from "../car/bridge.ts";
 import { Car } from "../car/car.ts";
 import { Shift } from "../game/shift.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
+import { World } from "../world/world.ts";
 import { buildApp } from "./app.ts";
 
 const road: RoadLanelet = {
@@ -33,12 +34,14 @@ async function appWith(state: CarState | null) {
     clearRoute: vi.fn(async () => {}),
     engage: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
+    syncObjects: vi.fn(async () => {}),
   } satisfies Bridge;
   const car = new Car(bridge);
   car.state = state;
   const shift = new Shift([road]);
-  const { app } = await buildApp({ car, shift, lanelets: [road], maxSnapDistance: 5 });
-  return { app, bridge, shift };
+  const world = new World();
+  const { app } = await buildApp({ car, shift, world, lanelets: [road], maxSnapDistance: 5 });
+  return { app, bridge, shift, world };
 }
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
@@ -175,4 +178,27 @@ test("a shift is started and ended over HTTP", async () => {
   expect(shift.snapshot.running).toBe(true);
   await app.inject({ method: "DELETE", url: "/api/shift" });
   expect(shift.snapshot.running).toBe(false);
+});
+
+test("an obstacle is placed exactly where clicked, at the lane's height and heading", async () => {
+  const { app, world } = await appWith(parked);
+
+  await app.inject({ method: "POST", url: "/api/world/cars", payload: { x: 4, y: 0.9 } });
+
+  expect(world.objects).toMatchObject([{ kind: "car", x: 4, y: 0.9, z: 2, yaw: 0 }]);
+});
+
+test("obstacles are removed one at a click or all at once", async () => {
+  const { app, world } = await appWith(parked);
+  const click = (x: number) =>
+    app.inject({ method: "POST", url: "/api/world/pedestrians", payload: { x, y: 0 } });
+  await click(1);
+  await click(8);
+  await click(9);
+
+  await app.inject({ method: "DELETE", url: "/api/world/objects?x=1.5&y=0" });
+  expect(world.objects.map((object) => object.x)).toEqual([8, 9]);
+
+  await app.inject({ method: "DELETE", url: "/api/world/objects" });
+  expect(world.objects).toEqual([]);
 });

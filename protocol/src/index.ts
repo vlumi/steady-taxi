@@ -11,8 +11,8 @@ export type Lanelet = {
 /** A zebra crossing; left and right are its edges, running the way a pedestrian walks. */
 export type Crossing = { id: number; left: Point[]; right: Point[] };
 
-/** A traffic light: where its lamps hang and the line its traffic stops at. */
-export type TrafficLight = { id: number; lamp: Point; stopLine: Point[] };
+/** A traffic light, known by the line its traffic stops at. */
+export type TrafficLight = { id: number; stopLine: Point[] };
 
 export type RoadMap = { lanelets: Lanelet[]; crossings: Crossing[]; trafficLights: TrafficLight[] };
 

@@ -85,9 +85,8 @@ export async function buildApp({
   const roadMap: RoadMap = {
     lanelets: lanelets.map(outline),
     crossings: crosswalks.map(outline),
-    trafficLights: trafficLights.map(({ id, lamp, stopLine }) => ({
+    trafficLights: trafficLights.map(({ id, stopLine }) => ({
       id,
-      lamp: flatten(lamp),
       stopLine: stopLine.map(flatten),
     })),
   };

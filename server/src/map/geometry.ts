@@ -41,3 +41,33 @@ export function projectOntoSegment(target: Point, a: Point3, b: Point3): Project
 export function lengthOf(line: Point[]) {
   return line.slice(1).reduce((sum, point, i) => sum + distance(line[i]!, point), 0);
 }
+
+/** The point a given number of metres along a polyline, and the heading there. */
+export function poseAlong(line: Point3[], metres: number): Point3 & { yaw: number } {
+  let remaining = Math.max(0, metres);
+  for (let i = 1; i < line.length; i++) {
+    const [from, to] = [line[i - 1]!, line[i]!];
+    const length = distance(from, to);
+    if (remaining <= length || i === line.length - 1) {
+      const along = length === 0 ? 0 : Math.min(1, remaining / length);
+      return { ...lerp(from, to, along), yaw: Math.atan2(to.y - from.y, to.x - from.x) };
+    }
+    remaining -= length;
+  }
+  throw new Error("a polyline needs two points");
+}
+
+/** How far along a polyline the point nearest a target lies, and how far off to the side it is. */
+export function locateOn(line: Point3[], target: Point) {
+  let best = { along: 0, aside: Infinity };
+  let travelled = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [from, to] = [line[i - 1]!, line[i]!];
+    const hit = projectOntoSegment(target, from, to);
+    if (hit.distance < best.aside) {
+      best = { along: travelled + distance(from, hit.point), aside: hit.distance };
+    }
+    travelled += distance(from, to);
+  }
+  return best;
+}

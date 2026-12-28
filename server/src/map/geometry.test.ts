@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { pointAlong, projectOntoSegment } from "./geometry.ts";
+import { locateOn, pointAlong, poseAlong, projectOntoSegment } from "./geometry.ts";
 
 const flat = (x: number, y: number) => ({ x, y, z: 0 });
 
@@ -27,4 +27,19 @@ test("projectOntoSegment reports the segment's heading and interpolated height",
 
   expect(projection.point).toEqual({ x: 0, y: 5, z: 1 });
   expect(projection.yaw).toBeCloseTo(Math.PI / 2);
+});
+
+const corner = [flat(0, 0), flat(10, 0), flat(10, 10)];
+
+test("poseAlong measures in metres and faces along the segment it is on", () => {
+  expect(poseAlong(corner, 4)).toEqual({ x: 4, y: 0, z: 0, yaw: 0 });
+  expect(poseAlong(corner, 15)).toEqual({ x: 10, y: 5, z: 0, yaw: Math.PI / 2 });
+});
+
+test("poseAlong stops at the line's end", () => {
+  expect(poseAlong(corner, 99)).toMatchObject({ x: 10, y: 10 });
+});
+
+test("locateOn gives the distance along the line and off to its side", () => {
+  expect(locateOn(corner, { x: 12, y: 6 })).toEqual({ along: 16, aside: 2 });
 });

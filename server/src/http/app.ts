@@ -11,6 +11,7 @@ import type {
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
 import { Car, NotReadyError } from "../car/car.ts";
+import { estimateArrival } from "../car/eta.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
 
@@ -43,6 +44,8 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
       right: right.map(flatten),
     })),
   };
+
+  const laneletsById = new Map(lanelets.map((lanelet) => [lanelet.id, lanelet]));
 
   const lanePoseAt = (click: ClickRequest) => {
     const [nearest] = lanePosesNear(lanelets, click, maxSnapDistance);
@@ -95,7 +98,11 @@ export async function buildApp({ car, lanelets, maxSnapDistance, webRoot, logger
     socket.on("close", () => streams.delete(socket));
   });
   const broadcast = () => {
-    const message = JSON.stringify({ car: car.state, plan: car.plan } satisfies StreamMessage);
+    const message = JSON.stringify({
+      car: car.state,
+      plan: car.plan,
+      eta: car.state && estimateArrival(car.state, laneletsById),
+    } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };
 

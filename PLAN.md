@@ -19,7 +19,38 @@ Over-build first, then try everything and drop what does not work.
 9. **Record and replay.** _Done._ Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
 10. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
-Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound. Still open: hazards placed to trick the taxi (road works, a double-parked van), and giving way between traffic cars at junctions without lights.
+Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
+
+## Next
+
+In rough order. The first is what everything else waits on.
+
+1. **Make it quick.** Playing a shift is a slog: the taxi accelerates and drives slowly, a few red lights eat a ride's whole patience, and passengers are hard or impossible to reach in time. Things to try, cheapest first:
+   - Patience and fares that depend on how far away the pickup is, so that every ride can be reached.
+   - Shorter light cycles, and lights that favour the taxi's approach.
+   - Higher speed limits than the map's, and brisker acceleration and braking, as far as the planner drives well with them.
+   - Running the simulation faster than real time. Not attempted; whether the planning simulator can run on a scaled clock is the first thing to find out.
+2. **A believable world.**
+   - Pedestrians wait for the lights at junctions that have them. With a crossing at every junction they now walk out on red everywhere.
+   - Traffic cars give way to each other at junctions without lights instead of passing through one another.
+   - A setting for the added crossings: all, only at junctions without lights, or none.
+3. **A shift that is a game.**
+   - No placing a taxi during a shift: moving one with a passenger aboard is a free teleport.
+   - A shift of fixed length with a final score, and levels that set patience, request rate, traffic and pedestrians together.
+   - A dispatcher: taxis nobody is commanding take the nearest waiting ride by themselves.
+   - Ride variety: hurried passengers who pay more and give up sooner, and ones who want a particular side of the road.
+4. **A real place** (step 10 above), and what a wider range of maps needs:
+   - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
+   - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
+5. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out. Only worth doing once driving is quick.
+6. **Polish.**
+   - The arrival estimate runs 15–20% short.
+   - Only the kerb-side doors should open.
+   - Refusals show the planner's raw text.
+   - The route highlight colours whole lanes past the goal.
+   - The control panel has grown and wants tidying.
+   - Hazards placed to trick the taxi: road works, a double-parked van.
+   - A short way to publish a recording as a static page.
 
 ## What is known to work (2026-12-28, Apple silicon Mac, Docker Desktop)
 

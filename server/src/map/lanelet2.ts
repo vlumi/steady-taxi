@@ -1,6 +1,5 @@
-import { XMLParser } from "fast-xml-parser";
 import { distance, pointAlong, type Point3 } from "./geometry.ts";
-import type { Projector } from "./projection.ts";
+import type { Relation } from "./osm.ts";
 
 export type RoadLanelet = {
   id: number;
@@ -15,68 +14,31 @@ export type RoadLanelet = {
 const KMH_PER_MS = 3.6;
 const UNTAGGED_SPEED_LIMIT_KMH = 30;
 
-type Tag = { k: string; v: string };
-type OsmNode = { id: string; lat: string; lon: string; tag?: Tag[] };
-type OsmWay = { id: string; nd?: { ref: string }[] };
-type OsmMember = { type: string; role: string; ref: string };
-type OsmRelation = { id: string; member?: OsmMember[]; tag?: Tag[] };
-type Osm = { osm?: { node?: OsmNode[]; way?: OsmWay[]; relation?: OsmRelation[] } };
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "",
-  parseAttributeValue: false,
-  isArray: (name) => ["node", "way", "relation", "nd", "member", "tag"].includes(name),
-});
-
-export function parseRoadLanelets(xml: string, project: Projector): RoadLanelet[] {
-  const osm = (parser.parse(xml) as Osm).osm ?? {};
-
-  const points = new Map<string, Point3>();
-  for (const node of osm.node ?? []) {
-    const { x, y } = project(Number(node.lat), Number(node.lon));
-    points.set(node.id, { x, y, z: Number(tagsOf(node).ele ?? 0) });
-  }
-
-  const lines = new Map<string, Point3[]>();
-  for (const way of osm.way ?? []) {
-    lines.set(
-      way.id,
-      (way.nd ?? []).flatMap((nd) => points.get(nd.ref) ?? []),
-    );
-  }
-
-  return (osm.relation ?? []).flatMap((relation) => {
-    const tags = tagsOf(relation);
-    if (tags.type !== "lanelet" || tags.subtype !== "road") return [];
-    const stored = {
-      left: boundOf(relation, "left", lines),
-      right: boundOf(relation, "right", lines),
-    };
-    if (!stored.left || !stored.right) return [];
-    const { left, right } = alongTravel(stored.left, stored.right);
+/** The lanelets of one subtype, with both bounds running in the direction of travel. */
+export function laneletsOf(relations: Relation[], subtype: string) {
+  return relations.flatMap((relation) => {
+    const { left, right } = relation.lines;
+    if (relation.tags.type !== "lanelet" || relation.tags.subtype !== subtype) return [];
+    if (!left || !right || left.length < 2 || right.length < 2) return [];
+    const bounds = alongTravel(left, right);
     return {
-      id: Number(relation.id),
-      left,
-      right,
-      centerline: centerlineOf(left, right),
-      speedLimit: Number(tags.speed_limit ?? UNTAGGED_SPEED_LIMIT_KMH) / KMH_PER_MS,
-      turn:
-        tags.turn_direction === "left" || tags.turn_direction === "right"
-          ? tags.turn_direction
-          : "straight",
+      id: relation.id,
+      tags: relation.tags,
+      ...bounds,
+      centerline: centerlineOf(bounds.left, bounds.right),
     };
   });
 }
 
-function tagsOf(element: { tag?: Tag[] }): Record<string, string | undefined> {
-  return Object.fromEntries((element.tag ?? []).map((tag) => [tag.k, tag.v]));
-}
-
-function boundOf(relation: OsmRelation, role: string, lines: Map<string, Point3[]>) {
-  const member = relation.member?.find((m) => m.type === "way" && m.role === role);
-  const line = member && lines.get(member.ref);
-  return line && line.length >= 2 ? line : undefined;
+export function roadLaneletsOf(relations: Relation[]): RoadLanelet[] {
+  return laneletsOf(relations, "road").map(({ tags, ...lanelet }) => ({
+    ...lanelet,
+    speedLimit: Number(tags.speed_limit ?? UNTAGGED_SPEED_LIMIT_KMH) / KMH_PER_MS,
+    turn:
+      tags.turn_direction === "left" || tags.turn_direction === "right"
+        ? tags.turn_direction
+        : "straight",
+  }));
 }
 
 /**

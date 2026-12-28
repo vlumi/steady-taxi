@@ -7,8 +7,8 @@ const node = (id: number, x: number, y: number, ele = 0) =>
   `<node id="${id}" lat="${y}" lon="${x}"><tag k="ele" v="${ele}"/></node>`;
 const way = (id: number, ...refs: number[]) =>
   `<way id="${id}">${refs.map((ref) => `<nd ref="${ref}"/>`).join("")}</way>`;
-const lanelet = (id: number, left: number, right: number, subtype = "road") =>
-  `<relation id="${id}">
+const lanelet = (id: number, left: number, right: number, subtype = "road", tags = "") =>
+  `<relation id="${id}">${tags}
      <member type="way" role="left" ref="${left}"/>
      <member type="way" role="right" ref="${right}"/>
      <tag k="type" v="lanelet"/><tag k="subtype" v="${subtype}"/>
@@ -75,4 +75,19 @@ test("travel keeps the left bound on the left even when it is the one stored bac
 
   expect(road?.left.map((p) => p.x)).toEqual([0, 10]);
   expect(road?.centerline.map((p) => p.x)).toEqual([0, 10]);
+});
+
+test("reads the speed limit in metres per second and the turn direction", () => {
+  const tagged = `<osm>
+    ${node(1, 0, 2)}${node(2, 10, 2)}${node(3, 0, 0)}${node(4, 10, 0)}
+    ${way(10, 1, 2)}${way(11, 3, 4)}
+    ${lanelet(100, 10, 11, "road", '<tag k="speed_limit" v="18"/><tag k="turn_direction" v="left"/>')}
+    ${lanelet(101, 10, 11)}
+  </osm>`;
+
+  const [slowTurn, untagged] = parseRoadLanelets(tagged, degreesAsMetres);
+
+  expect(slowTurn).toMatchObject({ speedLimit: 5, turn: "left" });
+  expect(untagged?.turn).toBe("straight");
+  expect(untagged?.speedLimit).toBeCloseTo(30 / 3.6);
 });

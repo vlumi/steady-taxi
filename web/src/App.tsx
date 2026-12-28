@@ -13,7 +13,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
-  const { car, plan } = useStream();
+  const { car, plan, eta } = useStream();
 
   useEffect(() => {
     fetchRoadMap().then(setRoadMap, (cause: Error) => setError(cause.message));
@@ -64,7 +64,15 @@ export function App() {
           {preview && <Preview tool={tool} pose={preview} />}
         </MapView>
       )}
-      <ControlPanel car={car} plan={plan} tool={tool} onPick={setPicked} run={run} error={error} />
+      <ControlPanel
+        car={car}
+        plan={plan}
+        eta={eta}
+        tool={tool}
+        onPick={setPicked}
+        run={run}
+        error={error}
+      />
     </main>
   );
 }

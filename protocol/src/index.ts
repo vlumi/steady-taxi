@@ -39,7 +39,10 @@ export type SlowDownReason = Point & {
 /** Where the taxi has been told to go: through the waypoints in order, then to the goal. */
 export type Plan = { goal: Pose; waypoints: Pose[] };
 
-export type StreamMessage = { car: CarState | null; plan: Plan | null };
+/** What is left of the journey: metres, and seconds at the lanes' speed limits. */
+export type Eta = { distance: number; seconds: number };
+
+export type StreamMessage = { car: CarState | null; plan: Plan | null; eta: Eta | null };
 
 export type ClickRequest = Point;
 

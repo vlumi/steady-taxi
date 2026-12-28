@@ -10,6 +10,8 @@ const lane = (id: number, from: [number, number], to: [number, number]): RoadLan
     { x: from[0], y: from[1], z: 5 },
     { x: to[0], y: to[1], z: 5 },
   ],
+  speedLimit: 10,
+  turn: "straight",
 });
 
 const eastbound = lane(1, [0, 0], [10, 0]);

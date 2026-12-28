@@ -53,6 +53,7 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 | `BRIDGE_URL`        | `http://127.0.0.1:8765`                    | The car's bridge                                |
 | `BRIDGE_PORT`       | `8765`                                     | Host port the car's bridge is published on      |
 | `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane  |
+| `RECORDINGS_DIR`    | `recordings`                               | Where recordings are written                    |
 | `LOG_LEVEL`         | `info`                                     | Log level of the web app                        |
 
 ## Layout

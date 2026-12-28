@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createWriteStream, type WriteStream } from "node:fs";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -37,15 +38,18 @@ export class Recorder {
       .replaceAll(":", "-")
       .replace(/\.\d+Z$/, "");
     const file = createWriteStream(this.pathOf(name));
+    await once(file, "open");
     file.write(
       JSON.stringify({ map: this.roadMap, startedAt: now } satisfies RecordingHeader) + "\n",
     );
     this.current = { name, file, startedAt: now, lastAt: -Infinity };
   }
 
-  stop() {
-    this.current?.file.end();
+  /** Resolves once the file is complete on disk. */
+  async stop() {
+    const finished = this.current?.file;
     this.current = null;
+    if (finished) await new Promise((resolve) => finished.end(resolve));
   }
 
   /** Records the message unless the last frame is too recent. */

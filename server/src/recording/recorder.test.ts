@@ -16,7 +16,6 @@ async function recorder() {
 }
 
 async function linesOf(recording: Recorder, name: string) {
-  await new Promise((resolve) => setTimeout(resolve, 20));
   const text = await readFile(recording.pathOf(name), "utf8");
   return text
     .trim()
@@ -29,7 +28,7 @@ test("a recording is named for when it began and starts with the map", async () 
 
   await recording.start(START);
   expect(recording.recording).toBe("2026-12-28T12-30-05");
-  recording.stop();
+  await recording.stop();
 
   expect(await linesOf(recording, "2026-12-28T12-30-05")).toEqual([
     { map: roadMap, startedAt: START },
@@ -43,7 +42,7 @@ test("frames are stamped from the start and thinned to the interval", async () =
   recording.capture(message, START + 50);
   recording.capture(message, START + 100);
   recording.capture(message, START + 250);
-  recording.stop();
+  await recording.stop();
 
   const [, ...frames] = await linesOf(recording, "2026-12-28T12-30-05");
   expect(frames.map((frame) => frame.t)).toEqual([50, 250]);
@@ -62,9 +61,9 @@ test("nothing is captured while not recording", async () => {
 test("recordings are listed newest first", async () => {
   const recording = await recorder();
   await recording.start(START);
-  recording.stop();
+  await recording.stop();
   await recording.start(START + 60_000);
-  recording.stop();
+  await recording.stop();
 
   expect(await recording.list()).toEqual(["2026-12-28T12-31-05", "2026-12-28T12-30-05"]);
 });

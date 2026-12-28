@@ -287,7 +287,6 @@ test("a recording is started, listed, served and stopped over HTTP", async () =>
   await app.inject({ method: "POST", url: "/api/recording" });
   const [name] = (await app.inject({ method: "GET", url: "/api/recordings" })).json();
   await app.inject({ method: "DELETE", url: "/api/recording" });
-  await new Promise((resolve) => setTimeout(resolve, 20));
   const file = await app.inject({ method: "GET", url: `/api/recordings/${name}` });
 
   expect(name).toMatch(/^\d{4}-\d\d-\d\dT/);

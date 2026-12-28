@@ -208,7 +208,7 @@ export async function buildApp({
   });
   const recorder = new Recorder(recordingsDir, roadMap);
   onCommand("POST", "/api/recording", () => recorder.start(Date.now()));
-  onCommand("DELETE", "/api/recording", async () => recorder.stop());
+  onCommand("DELETE", "/api/recording", () => recorder.stop());
   app.get("/api/recordings", () => recorder.list());
   app.get<{ Params: { name: string } }>(
     "/api/recordings/:name",

@@ -76,6 +76,8 @@ export type ShiftState = {
 export type WorldObject = Pose & {
   id: number;
   kind: "car" | "pedestrian";
+  /** Put there by hand or sent walking, as opposed to traffic that comes and goes by itself. */
+  placed: boolean;
   speed: number;
   length: number;
   width: number;
@@ -91,7 +93,11 @@ export type StreamMessage = {
   footfall: FootfallLevel;
   /** What each traffic light shows; empty while the lights are switched off. */
   signals: SignalState[];
+  traffic: TrafficLevel;
 };
+
+/** How many other cars drive around the map. */
+export type TrafficLevel = "none" | "light" | "heavy";
 
 export type SignalColor = "red" | "amber" | "green";
 

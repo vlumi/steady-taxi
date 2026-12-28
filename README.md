@@ -28,6 +28,8 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Pedestrians using the crossings** sends people over the map's zebra crossings of their own accord, a few or many.
 
+**Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.
+
 **Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
 It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.

@@ -26,6 +26,8 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
 
+**Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
+
 **Pedestrians using the crossings** sends people over the map's zebra crossings of their own accord, a few or many.
 
 **Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.

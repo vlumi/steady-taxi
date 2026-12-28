@@ -4,8 +4,13 @@ import { crosswalksOf, type Crosswalk } from "./crosswalks.ts";
 import { roadLaneletsOf, type RoadLanelet } from "./lanelet2.ts";
 import { readRelations } from "./osm.ts";
 import { mgrsProjector } from "./projection.ts";
+import { trafficLightsOf, type TrafficLight } from "./trafficLights.ts";
 
-export type MapData = { lanelets: RoadLanelet[]; crosswalks: Crosswalk[] };
+export type MapData = {
+  lanelets: RoadLanelet[];
+  crosswalks: Crosswalk[];
+  trafficLights: TrafficLight[];
+};
 
 /** Loads an Autoware map directory: lanelet2_map.osm plus map_projector_info.yaml. */
 export async function loadMap(mapPath: string): Promise<MapData> {
@@ -19,7 +24,12 @@ export async function loadMap(mapPath: string): Promise<MapData> {
 
   const xml = await readFile(join(mapPath, "lanelet2_map.osm"), "utf8");
   const relations = readRelations(xml, mgrsProjector(grid));
-  return { lanelets: roadLaneletsOf(relations), crosswalks: crosswalksOf(relations) };
+  const lanelets = roadLaneletsOf(relations);
+  return {
+    lanelets,
+    crosswalks: crosswalksOf(relations),
+    trafficLights: trafficLightsOf(relations, lanelets),
+  };
 }
 
 function yamlValue(yaml: string, key: string) {

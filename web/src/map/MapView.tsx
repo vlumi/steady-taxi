@@ -1,0 +1,95 @@
+import type { Point, RoadMap } from "@steady-taxi/protocol";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { LaneletLayer } from "./LaneletLayer.tsx";
+import { useElementSize } from "./useElementSize.ts";
+import { fitTo, panBy, toMap, viewBoxOf, zoomAt, type Viewport } from "./viewport.ts";
+
+const DRAG_THRESHOLD_PX = 4;
+const ZOOM_PER_WHEEL_PIXEL = 1.0015;
+
+type Props = {
+  roadMap: RoadMap;
+  routeLanelets: number[];
+  onClick: (point: Point) => void;
+  children?: ReactNode;
+};
+
+export function MapView({ roadMap, routeLanelets, onClick, children }: Props) {
+  const [ref, size] = useElementSize<SVGSVGElement>();
+  const [view, setView] = useState<Viewport | null>(null);
+  const drag = useRef<{ last: Point; travelled: number } | null>(null);
+
+  useEffect(() => {
+    if (size && !view) {
+      setView(
+        fitTo(
+          roadMap.lanelets.flatMap((lanelet) => [...lanelet.left, ...lanelet.right]),
+          size,
+        ),
+      );
+    }
+  }, [roadMap, size, view]);
+
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg || !size) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const pixel = pixelOf(event, svg);
+      setView((v) => v && zoomAt(v, size, pixel, ZOOM_PER_WHEEL_PIXEL ** event.deltaY));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, [ref, size]);
+
+  const route = useMemo(() => {
+    const onRoute = new Set(routeLanelets);
+    return roadMap.lanelets.filter((lanelet) => onRoute.has(lanelet.id));
+  }, [roadMap, routeLanelets]);
+
+  const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { last: { x: event.clientX, y: event.clientY }, travelled: 0 };
+  };
+
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (!drag.current) return;
+    const delta = {
+      x: event.clientX - drag.current.last.x,
+      y: event.clientY - drag.current.last.y,
+    };
+    drag.current.last = { x: event.clientX, y: event.clientY };
+    drag.current.travelled += Math.hypot(delta.x, delta.y);
+    setView((v) => v && panBy(v, delta));
+  };
+
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const wasClick = drag.current && drag.current.travelled < DRAG_THRESHOLD_PX;
+    drag.current = null;
+    if (wasClick && view && size) onClick(toMap(view, size, pixelOf(event, event.currentTarget)));
+  };
+
+  return (
+    <svg
+      ref={ref}
+      className="map"
+      viewBox={view && size ? viewBoxOf(view, size) : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+    >
+      {view && (
+        <>
+          <LaneletLayer lanelets={roadMap.lanelets} className="lanes" />
+          <LaneletLayer lanelets={route} className="route" />
+          {children}
+        </>
+      )}
+    </svg>
+  );
+}
+
+function pixelOf(event: { clientX: number; clientY: number }, element: Element): Point {
+  const box = element.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}

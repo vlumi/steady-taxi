@@ -7,6 +7,17 @@
 set -eu
 cd "$(dirname "$0")"
 
+if [ "${1:-up}" != down ]; then
+  if [ -n "${MAP_PATH:-}" ]; then
+    if [ ! -f "$MAP_PATH/lanelet2_map.osm" ]; then
+      echo "MAP_PATH has no lanelet2_map.osm: $MAP_PATH" >&2
+      exit 1
+    fi
+  elif [ ! -f "$HOME/autoware_data/maps/sample-map-planning/lanelet2_map.osm" ]; then
+    ./fetch-map.sh
+  fi
+fi
+
 taxi=1
 while [ "$taxi" -le "${TAXIS:-1}" ]; do
   export BRIDGE_PORT=$((8764 + taxi))

@@ -36,7 +36,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. The doors open while a passenger gets in or out. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
-It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
+It needs Node.js 26 and Docker. The first start downloads Autoware's sample map (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large; set `MAP_PATH` to use another map directory. The car has no perception: it sees only the obstacles the sandbox places.
 
 ## Recording and replaying
 

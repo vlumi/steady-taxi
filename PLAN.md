@@ -6,12 +6,20 @@ A browser sandbox where simulated taxis drive on a map. Two things to click: sen
 
 ## Steps
 
-1. **One car, one click.** _Done._ A single command starts one car and a web app. The page draws the lanelet map, shows the car's live position and state, and sends the car to a clicked point through Autoware's AD API (set the route, engage). Done when a car can be watched driving to a clicked point in the browser.
-2. **Obstacles.** Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects), and watch how the taxi copes.
-3. **A small fleet.** Two or three cars, each in its own container with its own ROS domain ID, and a simple dispatcher that picks a car for a ride.
-4. **Record and replay.** Save a session (map, car positions over time, obstacles) to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
-5. **Game rules.** Candidates: a dispatcher game (ride requests with timers, score on waiting time) and a trickster game (place obstacles that delay the taxis without making them fail). Designed around real-time driving at city speeds.
-6. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, made from OpenStreetMap data or drawn by hand.
+Over-build first, then try everything and drop what does not work.
+
+1. **One car, one click.** _Done._ One command starts a car and a web app; the page draws the lanelet map and the car, and clicks place the taxi, plan its route and set it off through Autoware's AD API.
+2. **A taxi worth watching.** Drive at the map's speed limits. Show blinkers and brake lights, a taxi livery, the planned path as a line, and the planner's reason whenever the taxi slows or waits.
+3. **ETA.** Remaining distance and time to the destination.
+4. **Passengers.** Ride requests with a pickup and a drop-off area, patience, a fare and a shift score. The taxi never turns round on the spot, so the direction it arrives from matters.
+5. **Pedestrians and obstacles.** Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects); draw the zebra crossings and walk pedestrians across them.
+6. **Traffic lights.** Run the map's signals on a cycle, tell Autoware their state and draw them.
+7. **Traffic.** Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.
+8. **A small fleet.** Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
+9. **Record and replay.** Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
+10. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+
+Smaller ideas to fit in where they belong: a camera that follows the taxi, a trail behind it, doors and hazard lights at pickup, a day and night theme, sound, and hazards placed to trick the taxi (road works, a double-parked van).
 
 ## What is known to work (2026-12-28, Apple silicon Mac, Docker Desktop)
 
@@ -26,6 +34,7 @@ A browser sandbox where simulated taxis drive on a map. Two things to click: sen
 - `change_route_points` also works on a route that is set but not yet driven. `change_to_stop` brakes to a halt and keeps the route, and after it `clear_route` is accepted. `localization/initialize` moves an already placed car, but leaves a stale route behind, so the route is cleared first.
 - `set_route_points` takes waypoints, visited in order before the goal.
 - The bridge reports ready (localization state published, AD API services up) about 15 s after `docker compose up`, with the image already pulled.
+- The 15 km/h top speed is Autoware's default `max_vel` in `autoware_planning_config`'s scenario planning `common.param.yaml`, not the map. `sim/planning/common.param.yaml` is mounted over it with a higher cap and acceleration; the taxi then keeps to the lanes' own limits, mostly 30 km/h.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
 
 ## Open questions for step 2

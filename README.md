@@ -30,7 +30,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 
-**Pedestrians using the crossings** sends people over the map's zebra crossings of their own accord, a few or many.
+**Pedestrians using the crossings** sends people over the zebra crossings of their own accord, a few or many. Besides the map's own crossings there is one over every arm of every junction that had none; the car loads a copy of the map with those added, which is written to `sim/generated/` at start.
 
 **Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.
 

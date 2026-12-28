@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ChoiceRow } from "../controls/ChoiceRow.tsx";
 import { StatusList } from "../controls/StatusList.tsx";
 import { Scene } from "../Scene.tsx";
 import { ShiftPanel } from "../shift/ShiftPanel.tsx";
@@ -14,7 +16,9 @@ export function ReplayPage({ address }: { address: string }) {
   const replay = useReplay(address);
   const view = useViewSwitches();
   const { frame, map } = replay;
-  useSounds(view.sound && replay.playing, frame?.car ?? null, frame?.shift ?? IDLE);
+  const [selected, setSelected] = useState(1);
+  const taxi = frame?.taxis.find((other) => other.id === selected) ?? frame?.taxis[0];
+  useSounds(view.sound && replay.playing, taxi?.car ?? null, frame?.shift ?? IDLE);
 
   return (
     <main data-theme={view.night ? "night" : "day"}>
@@ -22,6 +26,7 @@ export function ReplayPage({ address }: { address: string }) {
         <Scene
           roadMap={map}
           message={frame}
+          selected={taxi?.id ?? selected}
           night={view.night}
           following={view.following}
           onLetGo={view.letGo}
@@ -31,7 +36,15 @@ export function ReplayPage({ address }: { address: string }) {
       <aside className="panel">
         <h1>Steady Taxi</h1>
         <p className="hint">A recorded session.</p>
-        {frame?.car && <StatusList car={frame.car} eta={frame.eta} now={replay.now} />}
+        {frame && frame.taxis.length > 1 && taxi && (
+          <ChoiceRow
+            title="Taxi"
+            options={frame.taxis.map(({ id }) => ({ value: String(id), label: `Taxi ${id}` }))}
+            chosen={String(taxi.id)}
+            onChoose={(id) => setSelected(Number(id))}
+          />
+        )}
+        {taxi?.car && <StatusList car={taxi.car} eta={taxi.eta} now={replay.now} />}
         {replay.error && (
           <p className="error" role="alert">
             {replay.error}
@@ -70,7 +83,7 @@ export function ReplayPage({ address }: { address: string }) {
           ))}
         </div>
       </div>
-      <ViewControls toggles={view.toggles(frame?.car?.localization === "initialized")} />
+      <ViewControls toggles={view.toggles(taxi?.car?.localization === "initialized")} />
     </main>
   );
 }
@@ -78,7 +91,7 @@ export function ReplayPage({ address }: { address: string }) {
 const IDLE = {
   running: false,
   zoneRadius: 0,
-  boarding: false,
+  boarding: [],
   rides: [],
   earnings: 0,
   delivered: 0,

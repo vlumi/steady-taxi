@@ -17,6 +17,8 @@ npm start
 
 This starts the car, waits until its Autoware stack answers, builds the page and serves it at <http://127.0.0.1:3000>. `npm stop` shuts the car down.
 
+`TAXIS=2 npm start` runs two taxis (and `TAXIS=2 npm stop` stops them). Each is a simulator of its own, about 2 GB of memory and one to two processor cores; they see one another, and the panel chooses which one the tools act on.
+
 The panel says what a click on the map will do, and a faint marker under the pointer shows the exact lane and direction it would use:
 
 - **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
@@ -46,20 +48,21 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 
 ## Settings
 
-| Variable            | Default                                    | Meaning                                         |
-| ------------------- | ------------------------------------------ | ----------------------------------------------- |
-| `PORT`, `HOST`      | `3000`, `127.0.0.1`                        | Where the web app listens                       |
-| `MAP_PATH`          | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app |
-| `BRIDGE_URL`        | `http://127.0.0.1:8765`                    | The car's bridge                                |
-| `BRIDGE_PORT`       | `8765`                                     | Host port the car's bridge is published on      |
-| `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane  |
-| `RECORDINGS_DIR`    | `recordings`                               | Where recordings are written                    |
-| `LOG_LEVEL`         | `info`                                     | Log level of the web app                        |
+| Variable            | Default                                    | Meaning                                                    |
+| ------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| `PORT`, `HOST`      | `3000`, `127.0.0.1`                        | Where the web app listens                                  |
+| `MAP_PATH`          | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app            |
+| `TAXIS`             | `1`                                        | How many taxis to start and serve                          |
+| `BRIDGE_URLS`       | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere |
+| `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane             |
+| `RECORDINGS_DIR`    | `recordings`                               | Where recordings are written                               |
+| `LOG_LEVEL`         | `info`                                     | Log level of the web app                                   |
 
 ## Layout
 
 ```
 sim/compose.yaml      one car: the planning simulator, headless, and its bridge
+sim/up.sh             starts one car per taxi
 sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
 sim/car/              changes to Autoware's planning parameters, applied when the car starts
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket

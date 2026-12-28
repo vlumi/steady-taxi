@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { Recorder } from "./recorder.ts";
 
 const roadMap: RoadMap = { lanelets: [], crossings: [], trafficLights: [] };
-const message = { car: null, traffic: "none" } as StreamMessage;
+const message = { taxis: [], traffic: "none" } as Partial<StreamMessage> as StreamMessage;
 
 const START = Date.UTC(2026, 11, 28, 12, 30, 5);
 
@@ -46,7 +46,7 @@ test("frames are stamped from the start and thinned to the interval", async () =
 
   const [, ...frames] = await linesOf(recording, "2026-12-28T12-30-05");
   expect(frames.map((frame) => frame.t)).toEqual([50, 250]);
-  expect(frames[0]).toMatchObject({ car: null, traffic: "none" });
+  expect(frames[0]).toMatchObject({ taxis: [], traffic: "none" });
 });
 
 test("nothing is captured while not recording", async () => {

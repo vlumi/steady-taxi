@@ -20,9 +20,13 @@ export function LivePage() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
+  const [selected, setSelected] = useState(1);
   const view = useViewSwitches();
   const message = useStream();
-  const { car, plan, eta, shift, objects, footfall, signals, traffic, recording } = message;
+  const { taxis, shift, objects, footfall, signals, traffic, recording } = message;
+  const taxi = taxis.find((other) => other.id === selected) ?? taxis[0] ?? null;
+  const car = taxi?.car ?? null;
+  const plan = taxi?.plan ?? null;
 
   useEffect(() => {
     fetchRoadMap().then(setRoadMap, (cause: Error) => setError(cause.message));
@@ -46,9 +50,9 @@ export function LivePage() {
   };
 
   const onClick = (point: Point) => {
-    if (!car) return;
+    if (!taxi || !car) return;
     run(async () => {
-      await TOOLS[tool].click(point);
+      await TOOLS[tool].click(point, taxi.id);
       if (tool === "place") setPicked("destination");
     });
   };
@@ -59,6 +63,7 @@ export function LivePage() {
         <Scene
           roadMap={roadMap}
           message={message}
+          selected={taxi?.id ?? selected}
           night={view.night}
           following={view.following}
           onLetGo={view.letGo}
@@ -69,9 +74,9 @@ export function LivePage() {
         </Scene>
       )}
       <ControlPanel
-        car={car}
-        plan={plan}
-        eta={eta}
+        fleet={taxis.map((other) => other.id)}
+        taxi={taxi}
+        onPickTaxi={setSelected}
         obstacles={objects.filter((object) => object.placed).length}
         footfall={footfall}
         traffic={traffic}

@@ -60,7 +60,9 @@ function RideRow({ ride, now }: { ride: Ride; now: number }) {
   if (ride.status === "riding") {
     return (
       <li className="aboard">
-        <span>Passenger {ride.id} aboard</span>
+        <span>
+          Passenger {ride.id} aboard taxi {ride.taxi}
+        </span>
         <span>{ride.fare.toFixed(2)}</span>
       </li>
     );

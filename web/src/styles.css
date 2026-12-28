@@ -532,3 +532,17 @@ main[data-theme="day"] .waypoint text {
   list-style: none;
   font-size: 0.85rem;
 }
+
+.other-taxi {
+  opacity: 0.45;
+}
+
+.taxi-number {
+  fill: var(--ink);
+  font-size: 1.6px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 0.35px;
+}

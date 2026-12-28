@@ -1,28 +1,33 @@
 import type { SignalState, WorldObject } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
-import type { Bridge } from "../car/bridge.ts";
+import type { Fleet } from "../car/fleet.ts";
 
 /**
- * Advances the world at a steady beat and tells the car what is in it,
- * for as long as the process lives.
+ * Advances the world at a steady beat and tells every connected taxi what is
+ * in it, the other taxis included, for as long as the process lives.
  */
-export function keepCarInformed(
+export function keepFleetInformed(
   advance: () => { objects: WorldObject[]; signals: SignalState[] },
-  bridge: Bridge,
-  carConnected: () => boolean,
+  fleet: Fleet,
   intervalMs: number,
   log: FastifyBaseLogger,
 ) {
-  let failing = false;
-  setInterval(async () => {
+  const failing = new Set<number>();
+  setInterval(() => {
     const { objects, signals } = advance();
-    if (!carConnected()) return;
-    try {
-      await Promise.all([bridge.syncObjects(objects), bridge.showSignals(signals)]);
-      failing = false;
-    } catch (error) {
-      if (!failing) log.warn({ err: error }, "could not tell the car about the world");
-      failing = true;
+    for (const { id, car, bridge } of fleet.taxis) {
+      if (!car.state) continue;
+      Promise.all([
+        bridge.syncObjects([...objects, ...fleet.seenBy(id)]),
+        bridge.showSignals(signals),
+      ]).then(
+        () => failing.delete(id),
+        (error: unknown) => {
+          if (!failing.has(id))
+            log.warn({ err: error, taxi: id }, "could not tell the taxi about the world");
+          failing.add(id);
+        },
+      );
     }
   }, intervalMs);
 }

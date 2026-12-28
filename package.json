@@ -7,8 +7,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "docker compose -f sim/compose.yaml up --detach --wait && npm run build --workspace web && npm start --workspace server",
-    "stop": "docker compose -f sim/compose.yaml down",
+    "start": "sim/up.sh && npm run build --workspace web && npm start --workspace server",
+    "stop": "sim/up.sh down",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

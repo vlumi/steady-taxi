@@ -7,6 +7,7 @@ const ride: Ride = {
   pickup: { x: 0, y: 0 },
   dropoff: { x: 0, y: 0 },
   status: "waiting",
+  taxi: null,
   requestedAt: 1000,
   expiresAt: 5000,
   fare: 5,

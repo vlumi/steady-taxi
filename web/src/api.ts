@@ -16,9 +16,12 @@ export async function fetchRoadMap(): Promise<RoadMap> {
   return response.json();
 }
 
-export const placeCar = (point: Point) => postClick("/api/car/position", point);
-export const setDestination = (point: Point) => postClick("/api/car/destination", point);
-export const addWaypoint = (point: Point) => postClick("/api/car/waypoints", point);
+export const placeCar = (point: Point, taxi: number) =>
+  postClick(`/api/taxis/${taxi}/position`, point);
+export const setDestination = (point: Point, taxi: number) =>
+  postClick(`/api/taxis/${taxi}/destination`, point);
+export const addWaypoint = (point: Point, taxi: number) =>
+  postClick(`/api/taxis/${taxi}/waypoints`, point);
 
 export const placeObstacle = (point: Point) => postClick("/api/world/cars", point);
 export const placePedestrian = (point: Point) => postClick("/api/world/pedestrians", point);
@@ -30,9 +33,9 @@ export const setSignalsEnabled = (enabled: boolean) =>
   putSetting("/api/world/signals", { enabled });
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
-export const go = () => command("POST", "/api/car/go");
-export const stop = () => command("POST", "/api/car/stop");
-export const clearRoute = () => command("DELETE", "/api/car/route");
+export const go = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
+export const stop = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
+export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);
 export const startShift = () => command("POST", "/api/shift");
 export const endShift = () => command("DELETE", "/api/shift");
 export const startRecording = () => command("POST", "/api/recording");
@@ -79,7 +82,7 @@ const RECONNECT_DELAY_MS = 1000;
 const NO_SHIFT: ShiftState = {
   running: false,
   zoneRadius: 0,
-  boarding: false,
+  boarding: [],
   rides: [],
   earnings: 0,
   delivered: 0,
@@ -87,9 +90,7 @@ const NO_SHIFT: ShiftState = {
   lastEvent: null,
 };
 const DISCONNECTED: StreamMessage = {
-  car: null,
-  plan: null,
-  eta: null,
+  taxis: [],
   shift: NO_SHIFT,
   objects: [],
   footfall: "none",

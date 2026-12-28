@@ -7,7 +7,7 @@
 #
 # Maps live outside the repository, in ~/autoware_data/maps (sample-map-planning).
 #
-#   docker compose -f sim/compose.yaml up --wait
+# sim/up.sh starts one of these per taxi.
 x-autoware: &autoware
   image: ghcr.io/autowarefoundation/autoware:universe-jazzy
   environment:

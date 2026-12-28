@@ -35,17 +35,19 @@ const STANDING_SPEED = 0.1;
 /** The doors stay open this long after a passenger has got in or out. */
 const DOORS_LINGER_MS = 1500;
 
+/** What the shift remembers about one taxi between ticks. */
+type Standing = { since: number | null; doorsOpenUntil: number };
+
 /**
- * A shift of ride requests. The taxi carries one passenger at a time and serves a
- * zone by standing inside it, on any lane and facing either way.
+ * A shift of ride requests. Each taxi carries one passenger at a time and serves
+ * a zone by standing inside it, on any lane and facing either way.
  */
 export class Shift {
   private state: ShiftState;
   private nextId = 1;
   private nextRequestAt = 0;
-  private standingSince: number | null = null;
-  private tip = 0;
-  private doorsOpenUntil = 0;
+  private standing = new Map<number, Standing>();
+  private tips = new Map<number, number>();
 
   private readonly lanes: RoadLanelet[];
   private readonly rules: ShiftRules;
@@ -65,47 +67,50 @@ export class Shift {
   start(now: number) {
     this.state = { ...this.idle(), running: true };
     this.nextRequestAt = now;
-    this.standingSince = null;
+    this.standing.clear();
+    this.tips.clear();
   }
 
   end(now: number) {
-    this.state = { ...this.state, running: false, boarding: false, rides: [] };
+    this.state = { ...this.state, running: false, boarding: [], rides: [] };
     this.announce(now, `Shift over: ${this.state.delivered} delivered`);
   }
 
-  /** Advances the shift to the taxi's latest state. */
-  tick(car: CarState, now: number) {
+  /** Advances the shift to one taxi's latest state. */
+  tick(taxi: number, car: CarState, now: number) {
     if (!this.state.running) return;
     this.expire(now);
     this.request(now);
 
-    const standing = car.pose !== null && Math.abs(car.speed ?? 0) < STANDING_SPEED;
-    const due = standing ? this.serviceDueAt(car.pose!) : undefined;
+    const memory = this.standing.get(taxi) ?? { since: null, doorsOpenUntil: 0 };
+    this.standing.set(taxi, memory);
+    const still = car.pose !== null && Math.abs(car.speed ?? 0) < STANDING_SPEED;
+    const due = still ? this.serviceDueAt(taxi, car.pose!) : undefined;
     if (!due) {
-      this.standingSince = null;
-      this.update({ boarding: standing && now < this.doorsOpenUntil });
+      memory.since = null;
+      this.setBoarding(taxi, still && now < memory.doorsOpenUntil);
       return;
     }
-    this.standingSince ??= now;
-    this.update({ boarding: true });
-    if (now - this.standingSince < this.rules.boarding * 1000) return;
+    memory.since ??= now;
+    this.setBoarding(taxi, true);
+    if (now - memory.since < this.rules.boarding * 1000) return;
 
     if (due.status === "riding") this.setDown(due, now);
-    else this.pickUp(due, now);
-    this.standingSince = null;
-    this.doorsOpenUntil = now + DOORS_LINGER_MS;
+    else this.pickUp(due, taxi, now);
+    memory.since = null;
+    memory.doorsOpenUntil = now + DOORS_LINGER_MS;
   }
 
-  /** The ride the taxi could serve where it stands: its passenger's drop-off, or a pickup. */
-  private serviceDueAt(at: Point): Ride | undefined {
+  /** The ride a taxi could serve where it stands: its passenger's drop-off, or a pickup. */
+  private serviceDueAt(taxi: number, at: Point): Ride | undefined {
     const inZone = (centre: Point) => distance(at, centre) <= this.rules.zoneRadius;
-    const aboard = this.state.rides.find((ride) => ride.status === "riding");
+    const aboard = this.state.rides.find((ride) => ride.taxi === taxi);
     if (aboard) return inZone(aboard.dropoff) ? aboard : undefined;
     return this.state.rides.find((ride) => ride.status === "waiting" && inZone(ride.pickup));
   }
 
   private setDown(ride: Ride, now: number) {
-    const paid = ride.fare + this.tip;
+    const paid = ride.fare + (this.tips.get(ride.id) ?? 0);
     this.update({
       rides: this.state.rides.filter((other) => other !== ride),
       earnings: this.state.earnings + paid,
@@ -114,15 +119,24 @@ export class Shift {
     this.announce(now, `Delivered: +${paid.toFixed(2)}`);
   }
 
-  private pickUp(ride: Ride, now: number) {
+  private pickUp(ride: Ride, taxi: number, now: number) {
     const patienceLeft = (ride.expiresAt - now) / (ride.expiresAt - ride.requestedAt);
-    this.tip = ride.fare * this.rules.topTip * patienceLeft;
+    this.tips.set(ride.id, ride.fare * this.rules.topTip * patienceLeft);
     this.update({
       rides: this.state.rides.map((other) =>
-        other === ride ? { ...other, status: "riding" as const } : other,
+        other === ride ? { ...other, status: "riding" as const, taxi } : other,
       ),
     });
     this.announce(now, "Passenger aboard");
+  }
+
+  private setBoarding(taxi: number, boarding: boolean) {
+    if (this.state.boarding.includes(taxi) === boarding) return;
+    this.update({
+      boarding: boarding
+        ? [...this.state.boarding, taxi]
+        : this.state.boarding.filter((other) => other !== taxi),
+    });
   }
 
   private expire(now: number) {
@@ -148,6 +162,7 @@ export class Shift {
       pickup,
       dropoff,
       status: "waiting",
+      taxi: null,
       requestedAt: now,
       expiresAt: now + this.rules.patience * 1000,
       fare: this.rules.baseFare + this.rules.farePerMetre * distance(pickup, dropoff),
@@ -170,7 +185,7 @@ export class Shift {
     return {
       running: false,
       zoneRadius: this.rules.zoneRadius,
-      boarding: false,
+      boarding: [],
       rides: [],
       earnings: 0,
       delivered: 0,

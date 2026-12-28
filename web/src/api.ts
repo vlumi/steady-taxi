@@ -1,5 +1,6 @@
 import type {
   ErrorResponse,
+  FootfallLevel,
   Point,
   Pose,
   RoadMap,
@@ -22,6 +23,12 @@ export const placeObstacle = (point: Point) => postClick("/api/world/cars", poin
 export const placePedestrian = (point: Point) => postClick("/api/world/pedestrians", point);
 export const removeObject = (point: Point) =>
   command("DELETE", `/api/world/objects?x=${point.x}&y=${point.y}`);
+export const setFootfall = (level: FootfallLevel) =>
+  request("/api/world/footfall", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ level }),
+  });
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
 export const go = () => command("POST", "/api/car/go");
@@ -69,6 +76,7 @@ const DISCONNECTED: StreamMessage = {
   eta: null,
   shift: NO_SHIFT,
   objects: [],
+  footfall: "none",
 };
 
 export function useStream(): StreamMessage {

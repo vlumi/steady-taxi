@@ -1,5 +1,6 @@
-import type { CarState, Eta, Plan } from "@steady-taxi/protocol";
+import type { CarState, Eta, FootfallLevel, Plan } from "@steady-taxi/protocol";
 import { clearObjects } from "../api.ts";
+import { FootfallPicker } from "../world/FootfallPicker.tsx";
 import { JourneyButtons } from "./JourneyButtons.tsx";
 import { StatusList } from "./StatusList.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
@@ -10,13 +11,24 @@ type Props = {
   plan: Plan | null;
   eta: Eta | null;
   obstacles: number;
+  footfall: FootfallLevel;
   tool: Tool;
   onPick: (tool: Tool) => void;
   run: (action: () => Promise<void>) => void;
   error: string | null;
 };
 
-export function ControlPanel({ car, plan, eta, obstacles, tool, onPick, run, error }: Props) {
+export function ControlPanel({
+  car,
+  plan,
+  eta,
+  obstacles,
+  footfall,
+  tool,
+  onPick,
+  run,
+  error,
+}: Props) {
   return (
     <aside className="panel">
       <h1>Steady Taxi</h1>
@@ -28,6 +40,7 @@ export function ControlPanel({ car, plan, eta, obstacles, tool, onPick, run, err
               Remove all {obstacles} obstacles
             </button>
           )}
+          <FootfallPicker level={footfall} run={run} />
           <JourneyButtons car={car} run={run} />
           <StatusList car={car} eta={eta} />
         </>

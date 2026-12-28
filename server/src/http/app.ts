@@ -4,25 +4,31 @@ import fastifyWebsocket from "@fastify/websocket";
 import type {
   ClickRequest,
   ErrorResponse,
+  FootfallLevel,
+  Point,
   Pose,
   RoadMap,
   StreamMessage,
-  WorldObject,
 } from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
 import { Car, NotReadyError } from "../car/car.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { Shift } from "../game/shift.ts";
+import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
+import { distance } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
+import { KERB_SET_BACK, type Footfall } from "../world/footfall.ts";
 import type { World } from "../world/world.ts";
 
 export type AppOptions = {
   car: Car;
   shift: Shift;
   world: World;
+  footfall: Footfall;
   lanelets: RoadLanelet[];
+  crosswalks: Crosswalk[];
   maxSnapDistance: number;
   webRoot?: string;
   logger?: FastifyBaseLogger | boolean;
@@ -32,6 +38,8 @@ class OffRoadError extends Error {}
 
 /** How far, in metres, a click may be from the object it removes. */
 const REMOVAL_REACH = 5;
+/** A pedestrian put down this near a crossing's walking line walks across it. */
+const CROSSING_REACH = 3;
 
 const point = {
   type: "object",
@@ -43,7 +51,9 @@ export async function buildApp({
   car,
   shift,
   world,
+  footfall,
   lanelets,
+  crosswalks,
   maxSnapDistance,
   webRoot,
   logger,
@@ -53,12 +63,14 @@ export async function buildApp({
   );
   await app.register(fastifyWebsocket);
 
+  const outline = <T extends { id: number; left: Point[]; right: Point[] }>(shape: T) => ({
+    id: shape.id,
+    left: shape.left.map(flatten),
+    right: shape.right.map(flatten),
+  });
   const roadMap: RoadMap = {
-    lanelets: lanelets.map(({ id, left, right }) => ({
-      id,
-      left: left.map(flatten),
-      right: right.map(flatten),
-    })),
+    lanelets: lanelets.map(outline),
+    crossings: crosswalks.map(outline),
   };
 
   const laneletsById = new Map(lanelets.map((lanelet) => [lanelet.id, lanelet]));
@@ -110,15 +122,43 @@ export async function buildApp({
   onCommand("POST", "/api/shift", async () => shift.start(Date.now()));
   onCommand("DELETE", "/api/shift", async () => shift.end(Date.now()));
 
-  const onWorldClick = (path: string, kind: WorldObject["kind"]) =>
-    app.post<{ Body: ClickRequest }>(path, { schema: { body: point } }, (request) => {
-      const { z, yaw } = lanePoseAt(request.body);
-      const object = world.place(kind, { ...request.body, z, yaw });
-      request.log.info({ object }, path);
-      return object;
-    });
-  onWorldClick("/api/world/cars", "car");
-  onWorldClick("/api/world/pedestrians", "pedestrian");
+  app.post<{ Body: ClickRequest }>("/api/world/cars", { schema: { body: point } }, (request) => {
+    const { z, yaw } = lanePoseAt(request.body);
+    return world.place("car", { ...request.body, z, yaw });
+  });
+
+  app.post<{ Body: ClickRequest }>(
+    "/api/world/pedestrians",
+    { schema: { body: point } },
+    (request) => {
+      const crosswalk = crosswalkNear(crosswalks, request.body, CROSSING_REACH);
+      if (!crosswalk) {
+        const { z, yaw } = lanePoseAt(request.body);
+        return world.place("pedestrian", { ...request.body, z, yaw });
+      }
+      const [near, far] = walkAcross(crosswalk, KERB_SET_BACK).toSorted(
+        (a, b) => distance(a, request.body) - distance(b, request.body),
+      );
+      return world.walk(near!, far!, Date.now());
+    },
+  );
+
+  app.put<{ Body: { level: FootfallLevel } }>(
+    "/api/world/footfall",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["level"],
+          properties: { level: { enum: ["none", "some", "many"] } },
+        },
+      },
+    },
+    async (request, reply) => {
+      footfall.level = request.body.level;
+      reply.status(204);
+    },
+  );
 
   app.delete<{ Querystring: Partial<ClickRequest> }>(
     "/api/world/objects",
@@ -142,6 +182,7 @@ export async function buildApp({
       eta: car.state && estimateArrival(car.state, laneletsById),
       shift: shift.snapshot,
       objects: world.objects,
+      footfall: footfall.level,
     } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };

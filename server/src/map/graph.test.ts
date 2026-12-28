@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { laneGraphOf } from "./graph.ts";
+import { laneGraphOf, roundTripLanes } from "./graph.ts";
 import type { RoadLanelet } from "./lanelet2.ts";
 
 const lane = (id: number, from: [number, number], to: [number, number]): RoadLanelet => ({
@@ -35,4 +35,19 @@ test("traffic enters by lanes that nothing leads into and that lead somewhere", 
 
 test("lane lengths are measured once", () => {
   expect(laneGraphOf([approach]).lengths.get(1)).toBe(10);
+});
+
+test("the round-trip lanes leave out ways in, ways out and anything cut off", () => {
+  const wayIn = lane(5, [-10, 0], [0, 0]);
+  const loop = [
+    lane(6, [0, 0], [10, 0]),
+    lane(7, [10, 0], [10, 10]),
+    lane(8, [10, 10], [0, 10]),
+    lane(9, [0, 10], [0, 0]),
+  ];
+  const wayOut = lane(10, [10, 10], [20, 20]);
+
+  const lanes = roundTripLanes(laneGraphOf([wayIn, ...loop, wayOut, stray]));
+
+  expect(lanes).toEqual(loop);
 });

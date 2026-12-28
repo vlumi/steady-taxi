@@ -35,7 +35,9 @@ from autoware_adapi_v1_msgs.srv import (
     SetRoutePoints,
 )
 from autoware_internal_msgs.msg import MissionRemainingDistanceTime
+from autoware_perception_msgs.msg import ObjectClassification, Shape
 from autoware_planning_msgs.msg import Trajectory
+from autoware_simulation_msgs.msg import SimulatedObject
 from geometry_msgs.msg import Pose, PoseWithCovarianceStamped
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -67,6 +69,12 @@ MOTION = {
     MotionState.STARTING: "starting",
     MotionState.MOVING: "moving",
 }
+OBJECT_KINDS = {
+    "car": (ObjectClassification.CAR, Shape.BOUNDING_BOX),
+    "pedestrian": (ObjectClassification.PEDESTRIAN, Shape.CYLINDER),
+}
+OBJECT_SPEED_LIMIT = 30.0
+
 INDICATORS = {TurnIndicators.LEFT: "left", TurnIndicators.RIGHT: "right"}
 FACTOR_STATUS = {VelocityFactor.APPROACHING: "approaching", VelocityFactor.STOPPED: "stopped"}
 
@@ -226,6 +234,52 @@ class Car(Node):
         return {"success": status.success, "code": status.code, "message": status.message}
 
 
+class WorldObjects:
+    """Keeps the simulator's dummy perception objects equal to the list last given."""
+
+    def __init__(self, node):
+        self.node = node
+        self.publisher = node.create_publisher(
+            SimulatedObject, "/simulation/dummy_perception_publisher/object_info", 100
+        )
+        self.known = None
+
+    def sync(self, objects):
+        if self.known is None:
+            self.publish(SimulatedObject(action=SimulatedObject.DELETE_ALL))
+            self.known = {}
+        wanted = {int(spec["id"]): spec for spec in objects}
+        for gone in self.known.keys() - wanted.keys():
+            self.publish(SimulatedObject(action=SimulatedObject.DELETE), gone)
+        for key, spec in wanted.items():
+            if self.known.get(key) != spec:
+                action = SimulatedObject.MODIFY if key in self.known else SimulatedObject.ADD
+                self.publish(self.describe(spec, action), key)
+        self.known = wanted
+
+    def publish(self, message, key=0):
+        message.header.frame_id = "map"
+        message.header.stamp = self.node.get_clock().now().to_msg()
+        message.id.uuid = list(key.to_bytes(16, "big"))
+        self.publisher.publish(message)
+
+    @staticmethod
+    def describe(spec, action):
+        label, shape = OBJECT_KINDS[spec["kind"]]
+        message = SimulatedObject(action=action)
+        message.initial_state.pose_covariance.pose = pose_of(spec)
+        message.initial_state.twist_covariance.twist.linear.x = float(spec["speed"])
+        message.classification.label = label
+        message.classification.probability = 1.0
+        message.shape.type = shape
+        message.shape.dimensions.x = float(spec["length"])
+        message.shape.dimensions.y = float(spec["width"])
+        message.shape.dimensions.z = float(spec["height"])
+        message.max_velocity = OBJECT_SPEED_LIMIT
+        message.min_velocity = -OBJECT_SPEED_LIMIT
+        return message
+
+
 def stamp(header, car):
     header.frame_id = "map"
     header.stamp = car.get_clock().now().to_msg()
@@ -272,6 +326,15 @@ class ServiceCall(tornado.web.RequestHandler):
         self.finish({"success": False, "code": status_code, "message": repr(error) if error else self._reason})
 
 
+class Objects(tornado.web.RequestHandler):
+    def initialize(self, world):
+        self.world = world
+
+    def put(self):
+        self.world.sync(json.loads(self.request.body))
+        self.finish({"success": True, "code": 0, "message": ""})
+
+
 class StateStream(tornado.websocket.WebSocketHandler):
     def initialize(self, car):
         self.car = car
@@ -298,6 +361,7 @@ async def serve(car):
         [
             (r"/health", Health, {"car": car}),
             (r"/state", StateStream, {"car": car}),
+            (r"/objects", Objects, {"world": WorldObjects(car)}),
             (r"/initialize", *call(car.initialize, initialize_request)),
             (r"/route", *call(car.set_route, route_request)),
             (r"/route/change", *call(car.change_route, route_request)),

@@ -22,6 +22,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
 - **Destination** sets where the taxi should go. It does not move until you press **Go**.
 - **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
+- **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
 **Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
 
@@ -50,7 +51,7 @@ sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
 sim/car/              changes to Autoware's planning parameters, applied when the car starts
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
 protocol/             types shared by the server and the page
-server/               Node back end: reads the map, snaps clicks to lanes, drives the car
+server/               Node back end: reads the map, drives the car, runs the shift and the world around the taxi
 web/                  React page: draws the map, the taxi and its route
 tools/poses.py        reads a Lanelet2 map and prints lanelets in the map's local coordinates
 ```

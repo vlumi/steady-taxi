@@ -1,7 +1,7 @@
-import type { CarState, Point, Ride, ShiftState } from "@steady-taxi/protocol";
-import { distance } from "../map/geometry.ts";
+import type { CarState, Point, Pose, Ride, ShiftState } from "@steady-taxi/protocol";
+import { distance, projectOntoSegment } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
-import { kerbsideLanes, randomSpot, randomSpotAwayFrom } from "./spots.ts";
+import { randomSpot, randomSpotAwayFrom } from "./spots.ts";
 
 export type ShiftRules = {
   zoneRadius: number;
@@ -35,12 +35,15 @@ const STANDING_SPEED = 0.1;
 /** The doors stay open this long after a passenger has got in or out. */
 const DOORS_LINGER_MS = 1500;
 
+/** How far Autoware's sample vehicle reaches behind and ahead of its pose, which is at the rear axle. */
+const BODY = { rear: -1.1, front: 3.79 };
+
 /** What the shift remembers about one taxi between ticks. */
-type Standing = { since: number | null; doorsOpenUntil: number };
+type Standing = { since: number | null; doorsOpenUntil: number; turnedAway: boolean };
 
 /**
  * A shift of ride requests. Each taxi carries one passenger at a time and serves
- * a zone by standing inside it, on any lane and facing either way.
+ * a zone by standing with any part of it inside, on any lane and facing either way.
  */
 export class Shift {
   private state: ShiftState;
@@ -53,8 +56,9 @@ export class Shift {
   private readonly rules: ShiftRules;
   private readonly random: () => number;
 
-  constructor(lanelets: RoadLanelet[], rules = DEFAULT_RULES, random: () => number = Math.random) {
-    this.lanes = kerbsideLanes(lanelets);
+  /** Passengers wait and get out beside the given lanes. */
+  constructor(lanes: RoadLanelet[], rules = DEFAULT_RULES, random: () => number = Math.random) {
+    this.lanes = lanes;
     this.rules = rules;
     this.random = random;
     this.state = this.idle();
@@ -82,10 +86,11 @@ export class Shift {
     this.expire(now);
     this.request(now);
 
-    const memory = this.standing.get(taxi) ?? { since: null, doorsOpenUntil: 0 };
+    const memory = this.standing.get(taxi) ?? { since: null, doorsOpenUntil: 0, turnedAway: false };
     this.standing.set(taxi, memory);
     const still = car.pose !== null && Math.abs(car.speed ?? 0) < STANDING_SPEED;
     const due = still ? this.serviceDueAt(taxi, car.pose!) : undefined;
+    this.turnAway(taxi, memory, still && !due && this.fullAtPickup(taxi, car.pose!), now);
     if (!due) {
       memory.since = null;
       this.setBoarding(taxi, still && now < memory.doorsOpenUntil);
@@ -102,11 +107,37 @@ export class Shift {
   }
 
   /** The ride a taxi could serve where it stands: its passenger's drop-off, or a pickup. */
-  private serviceDueAt(taxi: number, at: Point): Ride | undefined {
-    const inZone = (centre: Point) => distance(at, centre) <= this.rules.zoneRadius;
+  private serviceDueAt(taxi: number, at: Pose): Ride | undefined {
     const aboard = this.state.rides.find((ride) => ride.taxi === taxi);
-    if (aboard) return inZone(aboard.dropoff) ? aboard : undefined;
-    return this.state.rides.find((ride) => ride.status === "waiting" && inZone(ride.pickup));
+    if (aboard) return this.reaches(at, aboard.dropoff) ? aboard : undefined;
+    return this.waitingAt(at);
+  }
+
+  private waitingAt(at: Pose) {
+    return this.state.rides.find(
+      (ride) => ride.status === "waiting" && this.reaches(at, ride.pickup),
+    );
+  }
+
+  private fullAtPickup(taxi: number, at: Pose) {
+    return this.state.rides.some((ride) => ride.taxi === taxi) && this.waitingAt(at) !== undefined;
+  }
+
+  /** Says once per stop that a taxi with a passenger aboard cannot take the one waiting here. */
+  private turnAway(taxi: number, memory: Standing, full: boolean, now: number) {
+    if (full && !memory.turnedAway) this.announce(now, `Taxi ${taxi} already has a passenger`);
+    memory.turnedAway = full;
+  }
+
+  /** Whether any part of a taxi standing at the pose is inside the zone around a centre. */
+  private reaches(at: Pose, centre: Point) {
+    const along = (metres: number) => ({
+      x: at.x + metres * Math.cos(at.yaw),
+      y: at.y + metres * Math.sin(at.yaw),
+      z: at.z,
+    });
+    const nearest = projectOntoSegment(centre, along(BODY.rear), along(BODY.front));
+    return nearest.distance <= this.rules.zoneRadius;
   }
 
   private setDown(ride: Ride, now: number) {

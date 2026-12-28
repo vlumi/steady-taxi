@@ -5,7 +5,8 @@ import { loadConfig } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
-import { laneGraphOf } from "./map/graph.ts";
+import { kerbsideLanes } from "./game/spots.ts";
+import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
@@ -30,9 +31,10 @@ log.info(
 
 const nextId = idSource();
 const fleet = new Fleet(config.bridgeUrls.map(connectBridge), nextId);
-const shift = new Shift(lanelets);
+const laneGraph = laneGraphOf(lanelets);
+const shift = new Shift(kerbsideLanes(roundTripLanes(laneGraph)));
 const world = new World(nextId);
-const traffic = new Traffic(laneGraphOf(lanelets), trafficLights, nextId);
+const traffic = new Traffic(laneGraph, trafficLights, nextId);
 const footfall = new Footfall(world, crosswalks);
 const signals = new Signals(trafficLights);
 const { app, broadcast } = await buildApp({

@@ -17,6 +17,7 @@ const lane = (
   ],
   speedLimit: 10,
   turn,
+  junction: turn !== "straight",
 });
 
 const sequence = (...values: number[]) => {
@@ -24,7 +25,7 @@ const sequence = (...values: number[]) => {
   return () => values[i++ % values.length]!;
 };
 
-test("passengers wait beside long lanes that are not junction turns", () => {
+test("passengers wait beside long lanes that are not in a junction", () => {
   const lanes = [lane(1, 0, 100), lane(2, 0, 10), lane(3, 0, 100, "left")];
 
   expect(kerbsideLanes(lanes).map((l) => l.id)).toEqual([1]);

@@ -33,6 +33,7 @@ const road: RoadLanelet = {
   ],
   speedLimit: 10,
   turn: "straight",
+  junction: false,
 };
 
 const crossing: Crosswalk = {

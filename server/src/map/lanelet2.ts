@@ -9,6 +9,8 @@ export type RoadLanelet = {
   /** Metres per second. */
   speedLimit: number;
   turn: "left" | "right" | "straight";
+  /** Whether the lane crosses a junction, where Lanelet2 tags the way it turns. */
+  junction: boolean;
 };
 
 const KMH_PER_MS = 3.6;
@@ -38,6 +40,7 @@ export function roadLaneletsOf(relations: Relation[]): RoadLanelet[] {
       tags.turn_direction === "left" || tags.turn_direction === "right"
         ? tags.turn_direction
         : "straight",
+    junction: tags.turn_direction !== undefined,
   }));
 }
 

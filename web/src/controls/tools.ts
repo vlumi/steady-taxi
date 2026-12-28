@@ -1,7 +1,14 @@
 import type { CarState, Plan, Point } from "@steady-taxi/protocol";
-import { addWaypoint, placeCar, setDestination } from "../api.ts";
+import {
+  addWaypoint,
+  placeCar,
+  placeObstacle,
+  placePedestrian,
+  removeObject,
+  setDestination,
+} from "../api.ts";
 
-export type Tool = "place" | "destination" | "waypoint";
+export type Tool = "place" | "destination" | "waypoint" | "parkedCar" | "pedestrian" | "remove";
 
 type ToolSpec = {
   label: string;
@@ -33,6 +40,28 @@ export const TOOLS: Record<Tool, ToolSpec> = {
     click: addWaypoint,
     unavailable: (car, plan) => needsPosition(car) ?? (plan ? null : "Set a destination first."),
   },
+  parkedCar: {
+    label: "Parked car",
+    hint: "Click to leave a car exactly there. Beside the kerb the taxi may pass it; mid-lane it blocks the way.",
+    click: placeObstacle,
+    unavailable: () => null,
+  },
+  pedestrian: {
+    label: "Pedestrian",
+    hint: "Click to stand a pedestrian exactly there.",
+    click: placePedestrian,
+    unavailable: () => null,
+  },
+  remove: {
+    label: "Remove",
+    hint: "Click a parked car or pedestrian to take it away.",
+    click: removeObject,
+    unavailable: () => null,
+  },
 };
 
-export const TOOL_ORDER: Tool[] = ["place", "destination", "waypoint"];
+/** The tools in the order shown, a row for the taxi and a row for the world around it. */
+export const TOOL_ROWS: Tool[][] = [
+  ["place", "destination", "waypoint"],
+  ["parkedCar", "pedestrian", "remove"],
+];

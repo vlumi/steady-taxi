@@ -177,6 +177,12 @@ main {
 .tools {
   display: flex;
   gap: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+
+.panel .wide {
+  width: 100%;
+  margin-top: 0.75rem;
 }
 
 .tools button {
@@ -326,4 +332,24 @@ main {
   margin: 0.75rem 0 0;
   color: var(--taxi);
   font-size: 0.9rem;
+}
+
+.parked-car rect {
+  fill: #7d8fb3;
+}
+
+.parked-car .glass {
+  fill: #1b1b1f;
+}
+
+.pedestrian ellipse {
+  fill: #e86a92;
+}
+
+.pedestrian circle {
+  fill: #f6d7c3;
+}
+
+.objects {
+  pointer-events: none;
 }

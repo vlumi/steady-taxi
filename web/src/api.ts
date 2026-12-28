@@ -18,6 +18,12 @@ export const placeCar = (point: Point) => postClick("/api/car/position", point);
 export const setDestination = (point: Point) => postClick("/api/car/destination", point);
 export const addWaypoint = (point: Point) => postClick("/api/car/waypoints", point);
 
+export const placeObstacle = (point: Point) => postClick("/api/world/cars", point);
+export const placePedestrian = (point: Point) => postClick("/api/world/pedestrians", point);
+export const removeObject = (point: Point) =>
+  command("DELETE", `/api/world/objects?x=${point.x}&y=${point.y}`);
+export const clearObjects = () => command("DELETE", "/api/world/objects");
+
 export const go = () => command("POST", "/api/car/go");
 export const stop = () => command("POST", "/api/car/stop");
 export const clearRoute = () => command("DELETE", "/api/car/route");
@@ -57,7 +63,13 @@ const NO_SHIFT: ShiftState = {
   missed: 0,
   lastEvent: null,
 };
-const DISCONNECTED: StreamMessage = { car: null, plan: null, eta: null, shift: NO_SHIFT };
+const DISCONNECTED: StreamMessage = {
+  car: null,
+  plan: null,
+  eta: null,
+  shift: NO_SHIFT,
+  objects: [],
+};
 
 export function useStream(): StreamMessage {
   const [message, setMessage] = useState(DISCONNECTED);

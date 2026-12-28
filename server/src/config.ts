@@ -9,6 +9,7 @@ export type Config = {
   mapPath: string;
   webRoot: string;
   maxSnapDistance: number;
+  worldSyncMs: number;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -20,5 +21,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mapPath: env.MAP_PATH ?? join(homedir(), "autoware_data/maps/sample-map-planning"),
     webRoot: env.WEB_ROOT ?? join(import.meta.dirname, "../../web/dist"),
     maxSnapDistance: Number(env.MAX_SNAP_DISTANCE ?? 10),
+    worldSyncMs: Number(env.WORLD_SYNC_MS ?? 200),
   };
 }

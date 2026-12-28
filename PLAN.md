@@ -37,12 +37,8 @@ Smaller ideas to fit in where they belong: a camera that follows the taxi, a tra
 - The 15 km/h top speed is Autoware's default `max_vel` in `autoware_planning_config`'s scenario planning `common.param.yaml`, not the map. `sim/car/tuning.yaml` lists the parameters changed when the car starts; with a higher cap and acceleration the taxi keeps to the lanes' own limits, mostly 30 km/h.
 - The mission planner reads its parameters once, at start. With its default 1 m tolerance, a taxi that settles 1.2 m short of a goal on a curved lane never arrives; the tolerance is widened to 2.5 m.
 - Autoware's `/planning/mission_remaining_distance_time` gives a good remaining distance, but its time assumes the velocity cap throughout.
+- Obstacles are the simulator's dummy perception objects: `autoware_simulation_msgs/SimulatedObject` messages on `/simulation/dummy_perception_publisher/object_info`, with add, modify and delete actions keyed by a UUID. The older `tier4_simulation_msgs/DummyObject` type is still in the image but nothing listens for it. A car left mid-lane makes the taxi stop behind it with the planning factor `route-obstacle`.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
-
-## Open questions for step 2
-
-- How the simulator's dummy perception objects are created and removed: the `/simulation/dummy_perception_publisher/object_info` topic, and whether the AD API offers anything for it.
-- Whether a route can be drawn as a path instead of highlighted lanelets, which include the whole lanelet the goal is on.
 
 ## Constraints
 

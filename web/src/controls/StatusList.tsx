@@ -1,4 +1,5 @@
 import type { CarState } from "@steady-taxi/protocol";
+import { describeSlowDown } from "../taxi/reasons.ts";
 
 const KMH_PER_MS = 3.6;
 
@@ -17,7 +18,9 @@ function summaryOf(car: CarState) {
   if (car.localization !== "initialized") return "not placed";
   if (car.routing === "arrived") return "arrived";
   if (car.operationMode === "autonomous") {
-    return car.motion === "moving" ? "driving" : "waiting to move";
+    return (
+      describeSlowDown(car.slowingFor) ?? (car.motion === "moving" ? "driving" : "waiting to move")
+    );
   }
   if (car.motion === "moving") return "stopping";
   return car.routing === "set" ? "ready to go" : "parked";

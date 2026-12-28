@@ -38,15 +38,64 @@ main {
 
 .route polygon {
   fill: var(--route);
-  fill-opacity: 0.55;
+  fill-opacity: 0.35;
 }
 
-.car rect {
+.path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.taxi .body {
   fill: var(--taxi);
 }
 
-.car .windscreen {
-  fill: var(--ground);
+.taxi .check-light {
+  fill: #f6f3ea;
+}
+
+.taxi .check-dark,
+.taxi .glass {
+  fill: #1b1b1f;
+}
+
+.taxi .roof-sign {
+  fill: #fff6d6;
+  stroke: #1b1b1f;
+  stroke-width: 0.06;
+}
+
+.taxi .headlight {
+  fill: #fffbe6;
+}
+
+.taxi .brake {
+  fill: #7a1f1f;
+}
+
+.taxi .brake.on {
+  fill: #ff3b30;
+}
+
+.taxi .indicator {
+  fill: none;
+}
+
+.taxi .indicator.on {
+  fill: #ff9d0a;
+  animation: blink 0.7s steps(2, jump-none) infinite;
+}
+
+@keyframes blink {
+  to {
+    fill: transparent;
+  }
 }
 
 .goal circle {

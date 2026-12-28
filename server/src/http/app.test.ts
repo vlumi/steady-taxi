@@ -5,9 +5,12 @@ import type { Bridge } from "../car/bridge.ts";
 import { Car } from "../car/car.ts";
 import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
+import { laneGraphOf } from "../map/graph.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { Footfall } from "../world/footfall.ts";
+import { idSource } from "../world/ids.ts";
 import { Signals } from "../world/signals.ts";
+import { Traffic } from "../world/traffic.ts";
 import { World } from "../world/world.ts";
 import { buildApp } from "./app.ts";
 
@@ -62,18 +65,20 @@ async function appWith(state: CarState | null) {
   const world = new World();
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);
+  const traffic = new Traffic(laneGraphOf([road]), [], idSource());
   const { app } = await buildApp({
     car,
     shift,
     world,
     footfall,
     signals,
+    traffic,
     lanelets: [road],
     crosswalks: [crossing],
     trafficLights: [],
     maxSnapDistance: 5,
   });
-  return { app, bridge, shift, world, footfall, signals };
+  return { app, bridge, shift, world, footfall, signals, traffic };
 }
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
@@ -261,4 +266,12 @@ test("the traffic lights are switched off and on over HTTP", async () => {
   await app.inject({ method: "PUT", url: "/api/world/signals", payload: { enabled: false } });
 
   expect(signals.enabled).toBe(false);
+});
+
+test("the traffic level is set over HTTP", async () => {
+  const { app, traffic } = await appWith(parked);
+
+  await app.inject({ method: "PUT", url: "/api/world/traffic", payload: { level: "heavy" } });
+
+  expect(traffic.level).toBe("heavy");
 });

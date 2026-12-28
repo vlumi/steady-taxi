@@ -9,6 +9,7 @@ import type {
   Pose,
   RoadMap,
   StreamMessage,
+  TrafficLevel,
 } from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
@@ -22,6 +23,7 @@ import { lanePosesNear } from "../map/snap.ts";
 import type { TrafficLight } from "../map/trafficLights.ts";
 import { KERB_SET_BACK, type Footfall } from "../world/footfall.ts";
 import type { Signals } from "../world/signals.ts";
+import type { Traffic } from "../world/traffic.ts";
 import type { World } from "../world/world.ts";
 
 export type AppOptions = {
@@ -30,6 +32,7 @@ export type AppOptions = {
   world: World;
   footfall: Footfall;
   signals: Signals;
+  traffic: Traffic;
   lanelets: RoadLanelet[];
   crosswalks: Crosswalk[];
   trafficLights: TrafficLight[];
@@ -57,6 +60,7 @@ export async function buildApp({
   world,
   footfall,
   signals,
+  traffic,
   lanelets,
   crosswalks,
   trafficLights,
@@ -154,39 +158,35 @@ export async function buildApp({
     },
   );
 
-  app.put<{ Body: { level: FootfallLevel } }>(
+  const onSetting = <T>(path: string, key: string, allowed: object, apply: (value: T) => void) =>
+    app.put<{ Body: Record<string, T> }>(
+      path,
+      { schema: { body: { type: "object", required: [key], properties: { [key]: allowed } } } },
+      async (request, reply) => {
+        apply(request.body[key]!);
+        request.log.info(request.body, path);
+        reply.status(204);
+      },
+    );
+  onSetting<FootfallLevel>(
     "/api/world/footfall",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["level"],
-          properties: { level: { enum: ["none", "some", "many"] } },
-        },
-      },
-    },
-    async (request, reply) => {
-      footfall.level = request.body.level;
-      reply.status(204);
+    "level",
+    { enum: ["none", "some", "many"] },
+    (level) => {
+      footfall.level = level;
     },
   );
-
-  app.put<{ Body: { enabled: boolean } }>(
-    "/api/world/signals",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["enabled"],
-          properties: { enabled: { type: "boolean" } },
-        },
-      },
-    },
-    async (request, reply) => {
-      signals.enabled = request.body.enabled;
-      reply.status(204);
+  onSetting<TrafficLevel>(
+    "/api/world/traffic",
+    "level",
+    { enum: ["none", "light", "heavy"] },
+    (level) => {
+      traffic.level = level;
     },
   );
+  onSetting<boolean>("/api/world/signals", "enabled", { type: "boolean" }, (enabled) => {
+    signals.enabled = enabled;
+  });
 
   app.delete<{ Querystring: Partial<ClickRequest> }>(
     "/api/world/objects",
@@ -209,9 +209,10 @@ export async function buildApp({
       plan: car.plan,
       eta: car.state && estimateArrival(car.state, laneletsById),
       shift: shift.snapshot,
-      objects: world.objects,
+      objects: [...world.objects, ...traffic.objects],
       footfall: footfall.level,
       signals: signals.at(Date.now()),
+      traffic: traffic.level,
     } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };

@@ -8,22 +8,36 @@ import { fitTo, panBy, toMap, viewBoxOf, zoomAt, type Viewport } from "./viewpor
 
 const DRAG_THRESHOLD_PX = 4;
 const ZOOM_PER_WHEEL_PIXEL = 1.0015;
+/** Following starts at least this close in. */
+const FOLLOW_METRES_PER_PIXEL = 0.3;
 
 type Props = {
   roadMap: RoadMap;
   routeLanelets: number[];
   onClick: (point: Point) => void;
   onHover: (point: Point | null) => void;
+  /** A point to keep in the middle of the view, and what to call when the user drags away from it. */
+  follow: Point | null;
+  onLetGo: () => void;
   children?: ReactNode;
 };
 
-export function MapView({ roadMap, routeLanelets, onClick, onHover, children }: Props) {
+export function MapView({
+  roadMap,
+  routeLanelets,
+  onClick,
+  onHover,
+  follow,
+  onLetGo,
+  children,
+}: Props) {
   const [ref, size] = useElementSize<SVGSVGElement>();
-  const [view, setView] = useState<Viewport | null>(null);
+  const [freeView, setView] = useState<Viewport | null>(null);
+  const view = freeView && follow ? { ...freeView, center: follow } : freeView;
   const drag = useRef<{ last: Point; travelled: number } | null>(null);
 
   useEffect(() => {
-    if (size && !view) {
+    if (size && !freeView) {
       setView(
         fitTo(
           roadMap.lanelets.flatMap((lanelet) => [...lanelet.left, ...lanelet.right]),
@@ -31,7 +45,16 @@ export function MapView({ roadMap, routeLanelets, onClick, onHover, children }: 
         ),
       );
     }
-  }, [roadMap, size, view]);
+  }, [roadMap, size, freeView]);
+
+  const following = follow !== null;
+  useEffect(() => {
+    if (following) {
+      setView(
+        (v) => v && { ...v, metresPerPixel: Math.min(v.metresPerPixel, FOLLOW_METRES_PER_PIXEL) },
+      );
+    }
+  }, [following]);
 
   useEffect(() => {
     const svg = ref.current;
@@ -66,6 +89,11 @@ export function MapView({ roadMap, routeLanelets, onClick, onHover, children }: 
     };
     drag.current.last = { x: event.clientX, y: event.clientY };
     drag.current.travelled += Math.hypot(delta.x, delta.y);
+    if (follow) {
+      if (drag.current.travelled < DRAG_THRESHOLD_PX) return;
+      setView((v) => v && { ...v, center: follow });
+      onLetGo();
+    }
     setView((v) => v && panBy(v, delta));
   };
 

@@ -1,0 +1,39 @@
+# One simulated car: Autoware's planning simulator, headless, on the sample map.
+#
+# Docker Desktop's VM caps net.core.rmem_max at 4 MB, and the image's CycloneDDS
+# config asks for a 10 MB socket buffer, which makes every node fail at startup.
+# cyclonedds.xml here is the same config without that line.
+#
+# Maps live outside the repository, in ~/autoware_data/maps (sample-map-planning).
+#
+#   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose -f sim/compose.yaml up
+services:
+  car:
+    image: ghcr.io/autowarefoundation/autoware:universe-jazzy
+    privileged: true
+    stdin_open: true
+    tty: true
+    environment:
+      - HOST_UID=${HOST_UID:-1000}
+      - HOST_GID=${HOST_GID:-1000}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    volumes:
+      - type: bind
+        source: ${HOME}/autoware_data/maps
+        target: /home/aw/autoware_data/maps
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./cyclonedds.xml
+        target: /home/aw/cyclonedds.xml
+        read_only: true
+    command:
+      - bash
+      - -c
+      - |
+        ros2 launch autoware_launch planning_simulator.launch.xml \
+          map_path:=/home/aw/autoware_data/maps/sample-map-planning \
+          vehicle_model:=sample_vehicle \
+          sensor_model:=sample_sensor_kit \
+          rviz:=false
+        exec bash

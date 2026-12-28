@@ -1,0 +1,49 @@
+import { expect, test } from "vitest";
+import { parseRoadLanelets } from "./lanelet2.ts";
+
+const degreesAsMetres = (latitude: number, longitude: number) => ({ x: longitude, y: latitude });
+
+const node = (id: number, x: number, y: number, ele = 0) =>
+  `<node id="${id}" lat="${y}" lon="${x}"><tag k="ele" v="${ele}"/></node>`;
+const way = (id: number, ...refs: number[]) =>
+  `<way id="${id}">${refs.map((ref) => `<nd ref="${ref}"/>`).join("")}</way>`;
+const lanelet = (id: number, left: number, right: number, subtype = "road") =>
+  `<relation id="${id}">
+     <member type="way" role="left" ref="${left}"/>
+     <member type="way" role="right" ref="${right}"/>
+     <tag k="type" v="lanelet"/><tag k="subtype" v="${subtype}"/>
+   </relation>`;
+
+const xml = `<osm>
+  ${node(1, 0, 2, 10)}${node(2, 10, 2, 10)}
+  ${node(3, 0, 0, 12)}${node(4, 5, 0, 12)}${node(5, 10, 0, 12)}
+  ${way(10, 1, 2)}${way(11, 3, 4, 5)}
+  ${lanelet(100, 10, 11)}
+  ${lanelet(101, 10, 11, "crosswalk")}
+</osm>`;
+
+test("reads road lanelets with their bounds in map coordinates", () => {
+  const lanelets = parseRoadLanelets(xml, degreesAsMetres);
+
+  expect(lanelets.map((l) => l.id)).toEqual([100]);
+  expect(lanelets[0]?.left).toEqual([
+    { x: 0, y: 2, z: 10 },
+    { x: 10, y: 2, z: 10 },
+  ]);
+});
+
+test("builds the centreline midway between bounds of different point counts", () => {
+  const [road] = parseRoadLanelets(xml, degreesAsMetres);
+
+  expect(road?.centerline).toEqual([
+    { x: 0, y: 1, z: 11 },
+    { x: 5, y: 1, z: 11 },
+    { x: 10, y: 1, z: 11 },
+  ]);
+});
+
+test("skips a lanelet whose bound is missing", () => {
+  const broken = `<osm>${node(1, 0, 0)}${node(2, 1, 0)}${way(10, 1, 2)}${lanelet(100, 10, 99)}</osm>`;
+
+  expect(parseRoadLanelets(broken, degreesAsMetres)).toEqual([]);
+});

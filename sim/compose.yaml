@@ -29,14 +29,25 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ./planning/common.param.yaml
-        target: /opt/autoware/autoware_planning_config/share/autoware_planning_config/config/scenario_planning/common/common.param.yaml
+        source: ./car
+        target: /sim
         read_only: true
       - &cyclonedds
         type: bind
         source: ./cyclonedds.xml
         target: /home/aw/cyclonedds.xml
         read_only: true
+    # Tuning rewrites root-owned files, so it runs before the image's entrypoint drops to its user.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        source /opt/ros/$$ROS_DISTRO/setup.bash
+        source /opt/autoware/setup.bash
+        python3 /sim/tune.py /sim/tuning.yaml
+        exec /docker-entrypoint.sh "$$@"
+      - --
     command:
       - ros2
       - launch

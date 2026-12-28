@@ -6,6 +6,8 @@ export type Lanelet = {
   id: number;
   left: Point[];
   right: Point[];
+  /** Whether the lane crosses a junction. */
+  junction: boolean;
 };
 
 /** A zebra crossing; left and right are its edges, running the way a pedestrian walks. */

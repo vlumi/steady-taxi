@@ -1,0 +1,6 @@
+Steady Taxi
+Copyright 2026 Ville Misaki
+
+sim/compose.yaml and sim/cyclonedds.xml are derived from the Autoware
+project (https://github.com/autowarefoundation/autoware), copyright
+The Autoware Foundation, licensed under the Apache License, Version 2.0.

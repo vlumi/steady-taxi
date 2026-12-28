@@ -55,6 +55,8 @@ export type Ride = {
   pickup: Point;
   dropoff: Point;
   status: "waiting" | "riding";
+  /** The taxi carrying the passenger, once aboard. */
+  taxi: number | null;
   /** Milliseconds since the epoch. A waiting passenger gives up at expiresAt. */
   requestedAt: number;
   expiresAt: number;
@@ -65,8 +67,8 @@ export type ShiftState = {
   running: boolean;
   /** Metres from a zone's centre within which the taxi may stop to serve it. */
   zoneRadius: number;
-  /** A passenger is getting in or out, so the doors should be open. */
-  boarding: boolean;
+  /** The taxis a passenger is getting in or out of, whose doors should be open. */
+  boarding: number[];
   rides: Ride[];
   earnings: number;
   delivered: number;
@@ -87,10 +89,11 @@ export type WorldObject = Pose & {
   height: number;
 };
 
+/** One taxi of the fleet, as the page sees it. */
+export type Taxi = { id: number; car: CarState | null; plan: Plan | null; eta: Eta | null };
+
 export type StreamMessage = {
-  car: CarState | null;
-  plan: Plan | null;
-  eta: Eta | null;
+  taxis: Taxi[];
   shift: ShiftState;
   objects: WorldObject[];
   footfall: FootfallLevel;

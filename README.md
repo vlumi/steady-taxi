@@ -6,7 +6,7 @@ These taxis are steady: they keep to the speed limit, stop for everything and ne
 
 ## Status
 
-One taxi drives the sample map at its speed limits, and a shift of passengers gives it something to do. [PLAN.md](PLAN.md) has what is done and what is next.
+One taxi drives the sample map at its speed limits, and a shift of passengers gives it something to do. [PLAN.md](PLAN.md) has what is done and what is next. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pieces fit together and how Autoware is used.
 
 ## Running it
 

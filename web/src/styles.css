@@ -66,9 +66,13 @@ main {
 }
 
 .taxi .roof-sign {
-  fill: #fff6d6;
+  fill: #5c5644;
   stroke: #1b1b1f;
   stroke-width: 0.06;
+}
+
+.taxi .roof-sign.lit {
+  fill: #fff6d6;
 }
 
 .taxi .headlight {
@@ -219,5 +223,107 @@ main {
 .panel .error {
   margin: 0.75rem 0 0;
   color: var(--alert);
+  font-size: 0.9rem;
+}
+
+.zone circle {
+  fill: var(--zone, var(--ink));
+  fill-opacity: 0.12;
+  stroke: var(--zone, var(--ink));
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.zone text {
+  fill: var(--ink);
+  text-anchor: middle;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.zone.pickup.calm {
+  --zone: #58c27d;
+}
+
+.zone.pickup.restless {
+  --zone: #f2b134;
+}
+
+.zone.pickup.leaving {
+  --zone: #ff6b5a;
+}
+
+.zone.dropoff {
+  --zone: #6aa8ff;
+}
+
+.zone.dropoff circle {
+  stroke-dasharray: 6 5;
+}
+
+.zone.later {
+  opacity: 0.4;
+}
+
+.ride-link {
+  stroke: var(--ink-dim);
+  stroke-width: 1px;
+  stroke-dasharray: 2 6;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.5;
+}
+
+.rides {
+  pointer-events: none;
+}
+
+.panel.shift {
+  left: auto;
+  right: 1rem;
+  width: 16rem;
+}
+
+.rides-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.rides-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.5rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--lane);
+}
+
+.rides-list meter {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.4rem;
+}
+
+.rides-list .aboard {
+  color: #6aa8ff;
+}
+
+.rides-list .leaving {
+  color: var(--alert);
+}
+
+.panel.shift button {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.panel .primary:not(:disabled) {
+  border-color: var(--route);
+  background: var(--route);
+}
+
+.panel .news {
+  margin: 0.75rem 0 0;
+  color: var(--taxi);
   font-size: 0.9rem;
 }

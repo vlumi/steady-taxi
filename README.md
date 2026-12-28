@@ -6,7 +6,7 @@ These taxis are steady: they keep to the speed limit, stop for everything and ne
 
 ## Status
 
-Step 1 of [PLAN.md](PLAN.md) works: one taxi, placed and sent by clicking the map. Obstacles, a fleet and game rules are still to come.
+One taxi drives the sample map at its speed limits, and a shift of passengers gives it something to do. [PLAN.md](PLAN.md) has what is done and what is next.
 
 ## Running it
 
@@ -24,6 +24,8 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
 
 **Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
+
+**Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
 It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
 

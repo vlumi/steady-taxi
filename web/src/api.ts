@@ -1,4 +1,11 @@
-import type { ErrorResponse, Point, Pose, RoadMap, StreamMessage } from "@steady-taxi/protocol";
+import type {
+  ErrorResponse,
+  Point,
+  Pose,
+  RoadMap,
+  ShiftState,
+  StreamMessage,
+} from "@steady-taxi/protocol";
 import { useEffect, useState } from "react";
 
 export async function fetchRoadMap(): Promise<RoadMap> {
@@ -14,6 +21,8 @@ export const addWaypoint = (point: Point) => postClick("/api/car/waypoints", poi
 export const go = () => command("POST", "/api/car/go");
 export const stop = () => command("POST", "/api/car/stop");
 export const clearRoute = () => command("DELETE", "/api/car/route");
+export const startShift = () => command("POST", "/api/shift");
+export const endShift = () => command("DELETE", "/api/shift");
 
 /** The lane pose a click at this point would use, or null away from any lane. */
 export async function fetchLanePose(point: Point, signal: AbortSignal): Promise<Pose | null> {
@@ -39,7 +48,16 @@ async function request(path: string, init: RequestInit) {
 }
 
 const RECONNECT_DELAY_MS = 1000;
-const DISCONNECTED: StreamMessage = { car: null, plan: null, eta: null };
+const NO_SHIFT: ShiftState = {
+  running: false,
+  zoneRadius: 0,
+  rides: [],
+  earnings: 0,
+  delivered: 0,
+  missed: 0,
+  lastEvent: null,
+};
+const DISCONNECTED: StreamMessage = { car: null, plan: null, eta: null, shift: NO_SHIFT };
 
 export function useStream(): StreamMessage {
   const [message, setMessage] = useState(DISCONNECTED);

@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Car } from "../car/car.ts";
+import { Shift } from "../game/shift.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { buildApp } from "./app.ts";
 
@@ -35,8 +36,9 @@ async function appWith(state: CarState | null) {
   } satisfies Bridge;
   const car = new Car(bridge);
   car.state = state;
-  const { app } = await buildApp({ car, lanelets: [road], maxSnapDistance: 5 });
-  return { app, bridge };
+  const shift = new Shift([road]);
+  const { app } = await buildApp({ car, shift, lanelets: [road], maxSnapDistance: 5 });
+  return { app, bridge, shift };
 }
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
@@ -164,4 +166,13 @@ test("rejects a click without coordinates", async () => {
   const response = await app.inject({ method: "POST", url: "/api/car/destination", payload: {} });
 
   expect(response.statusCode).toBe(400);
+});
+
+test("a shift is started and ended over HTTP", async () => {
+  const { app, shift } = await appWith(parked);
+
+  await app.inject({ method: "POST", url: "/api/shift" });
+  expect(shift.snapshot.running).toBe(true);
+  await app.inject({ method: "DELETE", url: "/api/shift" });
+  expect(shift.snapshot.running).toBe(false);
 });

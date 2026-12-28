@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
-import { parseRoadLanelets } from "./lanelet2.ts";
+import { roadLaneletsOf } from "./lanelet2.ts";
+import { readRelations } from "./osm.ts";
+import type { Projector } from "./projection.ts";
 
-const degreesAsMetres = (latitude: number, longitude: number) => ({ x: longitude, y: latitude });
+const degreesAsMetres: Projector = (latitude, longitude) => ({ x: longitude, y: latitude });
+const parseRoadLanelets = (xml: string, project: Projector) =>
+  roadLaneletsOf(readRelations(xml, project));
 
 const node = (id: number, x: number, y: number, ele = 0) =>
   `<node id="${id}" lat="${y}" lon="${x}"><tag k="ele" v="${ele}"/></node>`;

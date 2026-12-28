@@ -12,7 +12,7 @@ Over-build first, then try everything and drop what does not work.
 2. **A taxi worth watching.** _Done._ Drive at the map's speed limits. Show blinkers and brake lights, a taxi livery, the planned path as a line, and the planner's reason whenever the taxi slows or waits.
 3. **ETA.** _Done._ Remaining distance and time to the destination.
 4. **Passengers.** _Done._ Ride requests with a pickup and a drop-off area, patience, a fare and a shift score. The taxi never turns round on the spot, so the direction it arrives from matters.
-5. **Pedestrians and obstacles.** Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects); draw the zebra crossings and walk pedestrians across them.
+5. **Pedestrians and obstacles.** _Done._ Click to drop and remove a parked car or a pedestrian (the simulator's dummy perception objects); draw the zebra crossings and walk pedestrians across them.
 6. **Traffic lights.** Run the map's signals on a cycle, tell Autoware their state and draw them.
 7. **Traffic.** Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.
 8. **A small fleet.** Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
@@ -38,6 +38,7 @@ Smaller ideas to fit in where they belong: a camera that follows the taxi, a tra
 - The mission planner reads its parameters once, at start. With its default 1 m tolerance, a taxi that settles 1.2 m short of a goal on a curved lane never arrives; the tolerance is widened to 2.5 m.
 - Autoware's `/planning/mission_remaining_distance_time` gives a good remaining distance, but its time assumes the velocity cap throughout.
 - Obstacles are the simulator's dummy perception objects: `autoware_simulation_msgs/SimulatedObject` messages on `/simulation/dummy_perception_publisher/object_info`, with add, modify and delete actions keyed by a UUID. The older `tier4_simulation_msgs/DummyObject` type is still in the image but nothing listens for it. A car left mid-lane makes the taxi stop behind it with the planning factor `route-obstacle`.
+- A moving object is kept moving by modifying it five times a second with its new pose and speed; the simulator carries it on between updates. A pedestrian walking over a zebra crossing makes the taxi stop with the planning factors `crosswalk` and `run-out`. The sample map has four crossings, all at one junction.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
 
 ## Constraints

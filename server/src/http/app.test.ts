@@ -4,7 +4,9 @@ import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Car } from "../car/car.ts";
 import { Shift } from "../game/shift.ts";
+import type { Crosswalk } from "../map/crosswalks.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
+import { Footfall } from "../world/footfall.ts";
 import { World } from "../world/world.ts";
 import { buildApp } from "./app.ts";
 
@@ -26,6 +28,22 @@ const road: RoadLanelet = {
   turn: "straight",
 };
 
+const crossing: Crosswalk = {
+  id: 20,
+  left: [
+    { x: 100, y: -3, z: 2 },
+    { x: 100, y: 3, z: 2 },
+  ],
+  right: [
+    { x: 102, y: -3, z: 2 },
+    { x: 102, y: 3, z: 2 },
+  ],
+  centerline: [
+    { x: 101, y: -3, z: 2 },
+    { x: 101, y: 3, z: 2 },
+  ],
+};
+
 async function appWith(state: CarState | null) {
   const bridge = {
     initialize: vi.fn(async () => {}),
@@ -40,8 +58,17 @@ async function appWith(state: CarState | null) {
   car.state = state;
   const shift = new Shift([road]);
   const world = new World();
-  const { app } = await buildApp({ car, shift, world, lanelets: [road], maxSnapDistance: 5 });
-  return { app, bridge, shift, world };
+  const footfall = new Footfall(world, [crossing]);
+  const { app } = await buildApp({
+    car,
+    shift,
+    world,
+    footfall,
+    lanelets: [road],
+    crosswalks: [crossing],
+    maxSnapDistance: 5,
+  });
+  return { app, bridge, shift, world, footfall };
 }
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
@@ -49,6 +76,7 @@ test("serves lane bounds in two dimensions, rounded to centimetres", async () =>
 
   const response = await app.inject({ method: "GET", url: "/api/map" });
 
+  expect(response.json().crossings).toHaveLength(1);
   expect(response.json().lanelets[0]).toEqual({
     id: 7,
     left: [
@@ -201,4 +229,23 @@ test("obstacles are removed one at a click or all at once", async () => {
 
   await app.inject({ method: "DELETE", url: "/api/world/objects" });
   expect(world.objects).toEqual([]);
+});
+
+test("a pedestrian put down at a crossing walks across from the nearer kerb", async () => {
+  const { app, world } = await appWith(parked);
+
+  await app.inject({ method: "POST", url: "/api/world/pedestrians", payload: { x: 101, y: 2 } });
+
+  expect(world.objects).toMatchObject([{ kind: "pedestrian", x: 101, y: 5, speed: 1.3 }]);
+  expect(world.objects[0]?.yaw).toBeCloseTo(-Math.PI / 2);
+});
+
+test("the footfall level is set over HTTP and refuses unknown levels", async () => {
+  const { app, footfall } = await appWith(parked);
+  const set = (level: string) =>
+    app.inject({ method: "PUT", url: "/api/world/footfall", payload: { level } });
+
+  expect((await set("many")).statusCode).toBe(204);
+  expect(footfall.level).toBe("many");
+  expect((await set("crowds")).statusCode).toBe(400);
 });

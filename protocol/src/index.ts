@@ -8,7 +8,10 @@ export type Lanelet = {
   right: Point[];
 };
 
-export type RoadMap = { lanelets: Lanelet[] };
+/** A zebra crossing; left and right are its edges, running the way a pedestrian walks. */
+export type Crossing = { id: number; left: Point[]; right: Point[] };
+
+export type RoadMap = { lanelets: Lanelet[]; crossings: Crossing[] };
 
 export type CarState = {
   pose: Pose | null;
@@ -82,7 +85,11 @@ export type StreamMessage = {
   eta: Eta | null;
   shift: ShiftState;
   objects: WorldObject[];
+  footfall: FootfallLevel;
 };
+
+/** How many pedestrians cross at the map's crossings of their own accord. */
+export type FootfallLevel = "none" | "some" | "many";
 
 export type ClickRequest = Point;
 

@@ -48,7 +48,7 @@ export const TOOLS: Record<Tool, ToolSpec> = {
   },
   pedestrian: {
     label: "Pedestrian",
-    hint: "Click to stand a pedestrian exactly there.",
+    hint: "Click to stand a pedestrian exactly there. On a zebra crossing they walk across instead.",
     click: placePedestrian,
     unavailable: () => null,
   },

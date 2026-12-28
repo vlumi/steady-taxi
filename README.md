@@ -22,9 +22,11 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
 - **Destination** sets where the taxi should go. It does not move until you press **Go**.
 - **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
-- **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
+- **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. A pedestrian put on a zebra crossing walks across it. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
 **Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom.
+
+**Pedestrians using the crossings** sends people over the map's zebra crossings of their own accord, a few or many.
 
 **Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 

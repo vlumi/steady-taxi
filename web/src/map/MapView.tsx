@@ -1,5 +1,6 @@
 import type { Point, RoadMap } from "@steady-taxi/protocol";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { CrossingLayer } from "./CrossingLayer.tsx";
 import { LaneletLayer } from "./LaneletLayer.tsx";
 import { MapScale } from "./scale.ts";
 import { useElementSize } from "./useElementSize.ts";
@@ -87,6 +88,7 @@ export function MapView({ roadMap, routeLanelets, onClick, onHover, children }: 
       {view && (
         <>
           <LaneletLayer lanelets={roadMap.lanelets} className="lanes" />
+          <CrossingLayer crossings={roadMap.crossings} />
           <LaneletLayer lanelets={route} className="route" />
           <MapScale value={view.metresPerPixel}>{children}</MapScale>
         </>

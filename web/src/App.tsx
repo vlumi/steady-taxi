@@ -16,7 +16,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
-  const { car, plan, eta, shift, objects } = useStream();
+  const { car, plan, eta, shift, objects, footfall } = useStream();
 
   useEffect(() => {
     fetchRoadMap().then(setRoadMap, (cause: Error) => setError(cause.message));
@@ -77,6 +77,7 @@ export function App() {
         plan={plan}
         eta={eta}
         obstacles={objects.length}
+        footfall={footfall}
         tool={tool}
         onPick={setPicked}
         run={run}

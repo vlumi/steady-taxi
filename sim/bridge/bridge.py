@@ -16,12 +16,17 @@ import tornado.ioloop
 import tornado.web
 import tornado.websocket
 from autoware_adapi_v1_msgs.msg import (
+    HazardLights,
     LocalizationInitializationState,
     MotionState,
     OperationModeState,
     Route,
     RouteState,
+    TurnIndicators,
     VehicleKinematics,
+    VehicleStatus,
+    VelocityFactor,
+    VelocityFactorArray,
 )
 from autoware_adapi_v1_msgs.srv import (
     ChangeOperationMode,
@@ -29,6 +34,8 @@ from autoware_adapi_v1_msgs.srv import (
     InitializeLocalization,
     SetRoutePoints,
 )
+from autoware_internal_msgs.msg import MissionRemainingDistanceTime
+from autoware_planning_msgs.msg import Trajectory
 from geometry_msgs.msg import Pose, PoseWithCovarianceStamped
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -36,6 +43,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
 PUBLISH_HZ = float(os.environ.get("BRIDGE_PUBLISH_HZ", "10"))
 SERVICE_TIMEOUT_S = float(os.environ.get("BRIDGE_SERVICE_TIMEOUT_S", "10"))
+PATH_SPACING_M = float(os.environ.get("BRIDGE_PATH_SPACING_M", "2"))
 
 LOCALIZATION = {
     LocalizationInitializationState.UNINITIALIZED: "uninitialized",
@@ -59,6 +67,8 @@ MOTION = {
     MotionState.STARTING: "starting",
     MotionState.MOVING: "moving",
 }
+INDICATORS = {TurnIndicators.LEFT: "left", TurnIndicators.RIGHT: "right"}
+FACTOR_STATUS = {VelocityFactor.APPROACHING: "approaching", VelocityFactor.STOPPED: "stopped"}
 
 LATCHED = QoSProfile(
     depth=1,
@@ -97,6 +107,12 @@ class Car(Node):
             "autonomousAvailable": False,
             "motion": "unknown",
             "routeLanelets": [],
+            "acceleration": None,
+            "indicators": "none",
+            "hazardLights": False,
+            "path": [],
+            "slowingFor": [],
+            "remaining": None,
         }
         self.initialize = self.create_client(InitializeLocalization, "/api/localization/initialize")
         self.set_route = self.create_client(SetRoutePoints, "/api/routing/set_route_points")
@@ -127,6 +143,20 @@ class Car(Node):
             LATCHED,
         )
 
+        self.create_subscription(VehicleStatus, "/api/vehicle/status", self.on_status, LATEST)
+        self.create_subscription(Trajectory, "/planning/trajectory", self.on_trajectory, LATEST)
+        self.create_subscription(
+            VelocityFactorArray, "/api/planning/velocity_factors", self.on_velocity_factors, LATEST
+        )
+        self.create_subscription(
+            MissionRemainingDistanceTime,
+            "/planning/mission_remaining_distance_time",
+            lambda m: self.state.update(
+                remaining={"distance": m.remaining_distance, "time": m.remaining_time}
+            ),
+            LATEST,
+        )
+
     def on_kinematics(self, msg):
         pose = msg.pose.pose.pose
         self.state["pose"] = {
@@ -136,6 +166,42 @@ class Car(Node):
             "yaw": yaw_of(pose.orientation),
         }
         self.state["speed"] = msg.twist.twist.twist.linear.x
+        self.state["acceleration"] = msg.accel.accel.accel.linear.x
+
+    def on_status(self, msg):
+        self.state["indicators"] = INDICATORS.get(msg.turn_indicators.status, "none")
+        self.state["hazardLights"] = msg.hazard_lights.status == HazardLights.ENABLE
+
+    def on_trajectory(self, msg):
+        """Keeps the part of the planned trajectory ahead of the car, thinned out."""
+        points = msg.points
+        pose = self.state["pose"]
+        if pose and points:
+            here = (pose["x"], pose["y"])
+            nearest = min(
+                range(len(points)),
+                key=lambda i: math.dist(here, (points[i].pose.position.x, points[i].pose.position.y)),
+            )
+            points = points[nearest:]
+
+        path = []
+        for point in points:
+            position = point.pose.position
+            if not path or math.dist(path[-1], (position.x, position.y)) >= PATH_SPACING_M:
+                path.append((round(position.x, 2), round(position.y, 2)))
+        self.state["path"] = path
+
+    def on_velocity_factors(self, msg):
+        self.state["slowingFor"] = [
+            {
+                "behavior": factor.behavior,
+                "status": FACTOR_STATUS.get(factor.status, "unknown"),
+                "distance": factor.distance,
+                "x": factor.pose.position.x,
+                "y": factor.pose.position.y,
+            }
+            for factor in msg.factors
+        ]
 
     def on_route(self, msg):
         segments = msg.data[0].segments if msg.data else []

@@ -1,7 +1,6 @@
-import type { CarState, Eta, FootfallLevel, Plan } from "@steady-taxi/protocol";
+import type { CarState, Eta, FootfallLevel, Plan, TrafficLevel } from "@steady-taxi/protocol";
 import { clearObjects } from "../api.ts";
-import { FootfallPicker } from "../world/FootfallPicker.tsx";
-import { SignalSwitch } from "../world/SignalSwitch.tsx";
+import { WorldSettings } from "../world/WorldSettings.tsx";
 import { JourneyButtons } from "./JourneyButtons.tsx";
 import { StatusList } from "./StatusList.tsx";
 import { ToolPicker } from "./ToolPicker.tsx";
@@ -13,6 +12,7 @@ type Props = {
   eta: Eta | null;
   obstacles: number;
   footfall: FootfallLevel;
+  traffic: TrafficLevel;
   signalsEnabled: boolean;
   tool: Tool;
   onPick: (tool: Tool) => void;
@@ -26,6 +26,7 @@ export function ControlPanel({
   eta,
   obstacles,
   footfall,
+  traffic,
   signalsEnabled,
   tool,
   onPick,
@@ -43,8 +44,12 @@ export function ControlPanel({
               Remove all {obstacles} obstacles
             </button>
           )}
-          <FootfallPicker level={footfall} run={run} />
-          <SignalSwitch enabled={signalsEnabled} run={run} />
+          <WorldSettings
+            traffic={traffic}
+            footfall={footfall}
+            signalsEnabled={signalsEnabled}
+            run={run}
+          />
           <JourneyButtons car={car} run={run} />
           <StatusList car={car} eta={eta} />
         </>

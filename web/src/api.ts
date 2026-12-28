@@ -6,6 +6,7 @@ import type {
   RoadMap,
   ShiftState,
   StreamMessage,
+  TrafficLevel,
 } from "@steady-taxi/protocol";
 import { useEffect, useState } from "react";
 
@@ -23,18 +24,10 @@ export const placeObstacle = (point: Point) => postClick("/api/world/cars", poin
 export const placePedestrian = (point: Point) => postClick("/api/world/pedestrians", point);
 export const removeObject = (point: Point) =>
   command("DELETE", `/api/world/objects?x=${point.x}&y=${point.y}`);
-export const setFootfall = (level: FootfallLevel) =>
-  request("/api/world/footfall", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ level }),
-  });
+export const setFootfall = (level: FootfallLevel) => putSetting("/api/world/footfall", { level });
+export const setTraffic = (level: TrafficLevel) => putSetting("/api/world/traffic", { level });
 export const setSignalsEnabled = (enabled: boolean) =>
-  request("/api/world/signals", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ enabled }),
-  });
+  putSetting("/api/world/signals", { enabled });
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
 export const go = () => command("POST", "/api/car/go");
@@ -54,6 +47,14 @@ async function postClick(path: string, point: Point): Promise<void> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(point),
+  });
+}
+
+async function putSetting(path: string, setting: object): Promise<void> {
+  await request(path, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(setting),
   });
 }
 
@@ -84,6 +85,7 @@ const DISCONNECTED: StreamMessage = {
   objects: [],
   footfall: "none",
   signals: [],
+  traffic: "none",
 };
 
 export function useStream(): StreamMessage {

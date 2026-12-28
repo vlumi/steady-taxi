@@ -16,6 +16,7 @@ if [ "${1:-up}" != down ]; then
   elif [ ! -f "$HOME/autoware_data/maps/sample-map-planning/lanelet2_map.osm" ]; then
     ./fetch-map.sh
   fi
+  node ../server/src/map/writeCarMap.ts generated/lanelet2_map.osm
 fi
 
 taxi=1

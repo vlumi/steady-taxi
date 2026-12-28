@@ -6,6 +6,8 @@
 # cyclonedds.xml here is the same config without that line.
 #
 # Maps live outside the repository, in ~/autoware_data/maps (sample-map-planning).
+# The car loads the map's lanes from generated/lanelet2_map.osm, which sim/up.sh writes:
+# the map's own file with zebra crossings added at its junctions.
 #
 # sim/up.sh starts one of these per taxi.
 x-autoware: &autoware
@@ -25,6 +27,12 @@ services:
       - type: bind
         source: ${MAP_PATH:-${HOME}/autoware_data/maps/sample-map-planning}
         target: /map
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./generated/lanelet2_map.osm
+        target: /map/lanelet2_map.osm
         read_only: true
         bind:
           create_host_path: false

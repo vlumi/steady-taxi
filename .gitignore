@@ -3,6 +3,7 @@ dist
 coverage
 .env
 recordings/
+sim/generated/
 __pycache__
 .DS_Store
 .vscode/

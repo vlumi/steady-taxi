@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { locateOn, pointAlong, poseAlong, projectOntoSegment } from "./geometry.ts";
+import { insidePolygon, locateOn, pointAlong, poseAlong, projectOntoSegment } from "./geometry.ts";
 
 const flat = (x: number, y: number) => ({ x, y, z: 0 });
 
@@ -42,4 +42,16 @@ test("poseAlong stops at the line's end", () => {
 
 test("locateOn gives the distance along the line and off to its side", () => {
   expect(locateOn(corner, { x: 12, y: 6 })).toEqual({ along: 16, aside: 2 });
+});
+
+test("tells whether a point is inside a polygon", () => {
+  const square = [
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 4, y: 4 },
+    { x: 0, y: 4 },
+  ];
+
+  expect(insidePolygon({ x: 1, y: 3 }, square)).toBe(true);
+  expect(insidePolygon({ x: 5, y: 3 }, square)).toBe(false);
 });

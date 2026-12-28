@@ -9,6 +9,8 @@ export type Relation = {
   tags: Tags;
   /** Way members by role, as lines in map coordinates. */
   lines: Record<string, Point3[] | undefined>;
+  /** Ids of the relations this one refers to, such as a lanelet's regulatory elements. */
+  refers: number[];
 };
 
 type Tag = { k: string; v: string };
@@ -51,6 +53,9 @@ export function readRelations(xml: string, project: Projector): Relation[] {
         .filter((member) => member.type === "way")
         .map((member) => [member.role, lines.get(member.ref)]),
     ),
+    refers: (relation.member ?? [])
+      .filter((member) => member.type === "relation")
+      .map((member) => Number(member.ref)),
   }));
 }
 

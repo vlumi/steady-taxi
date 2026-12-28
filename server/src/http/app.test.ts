@@ -7,6 +7,7 @@ import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { Footfall } from "../world/footfall.ts";
+import { Signals } from "../world/signals.ts";
 import { World } from "../world/world.ts";
 import { buildApp } from "./app.ts";
 
@@ -53,22 +54,26 @@ async function appWith(state: CarState | null) {
     engage: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     syncObjects: vi.fn(async () => {}),
+    showSignals: vi.fn(async () => {}),
   } satisfies Bridge;
   const car = new Car(bridge);
   car.state = state;
   const shift = new Shift([road]);
   const world = new World();
   const footfall = new Footfall(world, [crossing]);
+  const signals = new Signals([]);
   const { app } = await buildApp({
     car,
     shift,
     world,
     footfall,
+    signals,
     lanelets: [road],
     crosswalks: [crossing],
+    trafficLights: [],
     maxSnapDistance: 5,
   });
-  return { app, bridge, shift, world, footfall };
+  return { app, bridge, shift, world, footfall, signals };
 }
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
@@ -248,4 +253,12 @@ test("the footfall level is set over HTTP and refuses unknown levels", async () 
   expect((await set("many")).statusCode).toBe(204);
   expect(footfall.level).toBe("many");
   expect((await set("crowds")).statusCode).toBe(400);
+});
+
+test("the traffic lights are switched off and on over HTTP", async () => {
+  const { app, signals } = await appWith(parked);
+
+  await app.inject({ method: "PUT", url: "/api/world/signals", payload: { enabled: false } });
+
+  expect(signals.enabled).toBe(false);
 });

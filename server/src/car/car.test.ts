@@ -21,6 +21,7 @@ function carIn(state: CarState | null) {
     engage: record("engage"),
     stop: record("stop"),
     syncObjects: record("syncObjects"),
+    showSignals: record("showSignals"),
   } satisfies Bridge;
   const car = new Car(bridge, 50);
   car.state = state;

@@ -7,6 +7,7 @@ import { MapView } from "./map/MapView.tsx";
 import { GoalMarker, WaypointMarker } from "./map/markers.tsx";
 import { useLanePreview } from "./map/useLanePreview.ts";
 import { ObjectMarkers, ParkedCarMarker, PedestrianMarker } from "./world/ObjectMarkers.tsx";
+import { SignalLayer } from "./world/SignalLayer.tsx";
 import { RideMarkers } from "./shift/RideMarkers.tsx";
 import { ShiftPanel } from "./shift/ShiftPanel.tsx";
 import { lightsOf, TaxiMarker } from "./taxi/TaxiMarker.tsx";
@@ -16,7 +17,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
-  const { car, plan, eta, shift, objects, footfall } = useStream();
+  const { car, plan, eta, shift, objects, footfall, signals } = useStream();
 
   useEffect(() => {
     fetchRoadMap().then(setRoadMap, (cause: Error) => setError(cause.message));
@@ -58,6 +59,7 @@ export function App() {
           onClick={onClick}
           onHover={setPointer}
         >
+          <SignalLayer lights={roadMap.trafficLights} signals={signals} />
           <RideMarkers shift={shift} />
           {car && car.routing === "set" && <PlannedPath points={car.path} />}
           <ObjectMarkers objects={objects} />
@@ -78,6 +80,7 @@ export function App() {
         eta={eta}
         obstacles={objects.length}
         footfall={footfall}
+        signalsEnabled={signals.length > 0}
         tool={tool}
         onPick={setPicked}
         run={run}

@@ -11,7 +11,10 @@ export type Lanelet = {
 /** A zebra crossing; left and right are its edges, running the way a pedestrian walks. */
 export type Crossing = { id: number; left: Point[]; right: Point[] };
 
-export type RoadMap = { lanelets: Lanelet[]; crossings: Crossing[] };
+/** A traffic light: where its lamps hang and the line its traffic stops at. */
+export type TrafficLight = { id: number; lamp: Point; stopLine: Point[] };
+
+export type RoadMap = { lanelets: Lanelet[]; crossings: Crossing[]; trafficLights: TrafficLight[] };
 
 export type CarState = {
   pose: Pose | null;
@@ -86,7 +89,13 @@ export type StreamMessage = {
   shift: ShiftState;
   objects: WorldObject[];
   footfall: FootfallLevel;
+  /** What each traffic light shows; empty while the lights are switched off. */
+  signals: SignalState[];
 };
+
+export type SignalColor = "red" | "amber" | "green";
+
+export type SignalState = { id: number; color: SignalColor };
 
 /** How many pedestrians cross at the map's crossings of their own accord. */
 export type FootfallLevel = "none" | "some" | "many";

@@ -1,4 +1,4 @@
-import type { CarState, Plan, Pose, WorldObject } from "@steady-taxi/protocol";
+import type { CarState, Plan, Pose, SignalState, WorldObject } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
 
 type CommandResult = { success: boolean; code: number; message: string };
@@ -15,6 +15,8 @@ export type Bridge = {
   stop(): Promise<void>;
   /** Makes the objects the car perceives exactly these. */
   syncObjects(objects: WorldObject[]): Promise<void>;
+  /** Tells the car what the traffic lights show; it has to be told again every moment. */
+  showSignals(signals: SignalState[]): Promise<void>;
 };
 
 export function connectBridge(baseUrl: string): Bridge {
@@ -35,6 +37,7 @@ export function connectBridge(baseUrl: string): Bridge {
     engage: () => command("/engage"),
     stop: () => command("/stop"),
     syncObjects: (objects) => command("/objects", objects, "PUT"),
+    showSignals: (signals) => command("/signals", signals, "PUT"),
   };
 }
 

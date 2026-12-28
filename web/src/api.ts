@@ -29,6 +29,12 @@ export const setFootfall = (level: FootfallLevel) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ level }),
   });
+export const setSignalsEnabled = (enabled: boolean) =>
+  request("/api/world/signals", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
 export const go = () => command("POST", "/api/car/go");
@@ -77,6 +83,7 @@ const DISCONNECTED: StreamMessage = {
   shift: NO_SHIFT,
   objects: [],
   footfall: "none",
+  signals: [],
 };
 
 export function useStream(): StreamMessage {

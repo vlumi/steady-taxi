@@ -35,7 +35,13 @@ from autoware_adapi_v1_msgs.srv import (
     SetRoutePoints,
 )
 from autoware_internal_msgs.msg import MissionRemainingDistanceTime
-from autoware_perception_msgs.msg import ObjectClassification, Shape
+from autoware_perception_msgs.msg import (
+    ObjectClassification,
+    Shape,
+    TrafficLightElement,
+    TrafficLightGroup,
+    TrafficLightGroupArray,
+)
 from autoware_planning_msgs.msg import Trajectory
 from autoware_simulation_msgs.msg import SimulatedObject
 from geometry_msgs.msg import Pose, PoseWithCovarianceStamped
@@ -74,6 +80,11 @@ OBJECT_KINDS = {
     "pedestrian": (ObjectClassification.PEDESTRIAN, Shape.CYLINDER),
 }
 OBJECT_SPEED_LIMIT = 30.0
+SIGNAL_COLORS = {
+    "red": TrafficLightElement.RED,
+    "amber": TrafficLightElement.AMBER,
+    "green": TrafficLightElement.GREEN,
+}
 
 INDICATORS = {TurnIndicators.LEFT: "left", TurnIndicators.RIGHT: "right"}
 FACTOR_STATUS = {VelocityFactor.APPROACHING: "approaching", VelocityFactor.STOPPED: "stopped"}
@@ -280,6 +291,32 @@ class WorldObjects:
         return message
 
 
+class Signals:
+    """Passes traffic light states to the simulator, which relays them as if perceived."""
+
+    def __init__(self, node):
+        self.node = node
+        self.publisher = node.create_publisher(
+            TrafficLightGroupArray, "/simulator/input/traffic_signals", 1
+        )
+
+    def show(self, signals):
+        if not signals:
+            return
+        message = TrafficLightGroupArray(stamp=self.node.get_clock().now().to_msg())
+        for signal in signals:
+            lamp = TrafficLightElement(
+                color=SIGNAL_COLORS[signal["color"]],
+                shape=TrafficLightElement.CIRCLE,
+                status=TrafficLightElement.SOLID_ON,
+                confidence=1.0,
+            )
+            message.traffic_light_groups.append(
+                TrafficLightGroup(traffic_light_group_id=int(signal["id"]), elements=[lamp])
+            )
+        self.publisher.publish(message)
+
+
 def stamp(header, car):
     header.frame_id = "map"
     header.stamp = car.get_clock().now().to_msg()
@@ -326,12 +363,14 @@ class ServiceCall(tornado.web.RequestHandler):
         self.finish({"success": False, "code": status_code, "message": repr(error) if error else self._reason})
 
 
-class Objects(tornado.web.RequestHandler):
-    def initialize(self, world):
-        self.world = world
+class Put(tornado.web.RequestHandler):
+    """Hands a JSON body to a function."""
+
+    def initialize(self, accept):
+        self.accept = accept
 
     def put(self):
-        self.world.sync(json.loads(self.request.body))
+        self.accept(json.loads(self.request.body))
         self.finish({"success": True, "code": 0, "message": ""})
 
 
@@ -361,7 +400,8 @@ async def serve(car):
         [
             (r"/health", Health, {"car": car}),
             (r"/state", StateStream, {"car": car}),
-            (r"/objects", Objects, {"world": WorldObjects(car)}),
+            (r"/objects", Put, {"accept": WorldObjects(car).sync}),
+            (r"/signals", Put, {"accept": Signals(car).show}),
             (r"/initialize", *call(car.initialize, initialize_request)),
             (r"/route", *call(car.set_route, route_request)),
             (r"/route/change", *call(car.change_route, route_request)),

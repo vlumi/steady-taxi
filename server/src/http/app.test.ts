@@ -5,7 +5,7 @@ import type { CarState } from "@steady-taxi/protocol";
 import { expect, test, vi } from "vitest";
 import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
-import { Car } from "../car/car.ts";
+import { Fleet } from "../car/fleet.ts";
 import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import { laneGraphOf } from "../map/graph.ts";
@@ -63,15 +63,15 @@ async function appWith(state: CarState | null) {
     syncObjects: vi.fn(async () => {}),
     showSignals: vi.fn(async () => {}),
   } satisfies Bridge;
-  const car = new Car(bridge);
-  car.state = state;
+  const fleet = new Fleet([bridge], idSource());
+  fleet.car(1).state = state;
   const shift = new Shift([road]);
   const world = new World();
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);
   const traffic = new Traffic(laneGraphOf([road]), [], idSource());
   const { app } = await buildApp({
-    car,
+    fleet,
     shift,
     world,
     footfall,
@@ -110,7 +110,7 @@ test("a destination click routes the taxi to the nearest lane pose without setti
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/car/destination",
+    url: "/api/taxis/1/destination",
     payload: { x: 6, y: 0.8 },
   });
 
@@ -126,9 +126,9 @@ test("a waypoint click reroutes through it", async () => {
   const { app, bridge } = await appWith({ ...parked, routing: "set" });
   const click = (url: string, x: number) =>
     app.inject({ method: "POST", url, payload: { x, y: 0 } });
-  await click("/api/car/destination", 9);
+  await click("/api/taxis/1/destination", 9);
 
-  const response = await click("/api/car/waypoints", 4);
+  const response = await click("/api/taxis/1/waypoints", 4);
 
   expect(response.statusCode).toBe(200);
   expect(bridge.changeRoute).toHaveBeenLastCalledWith({
@@ -140,9 +140,9 @@ test("a waypoint click reroutes through it", async () => {
 test("go, stop and clearing the route are passed to the taxi", async () => {
   const { app, bridge } = await appWith({ ...parked, routing: "set", autonomousAvailable: true });
 
-  const go = await app.inject({ method: "POST", url: "/api/car/go" });
-  const stop = await app.inject({ method: "POST", url: "/api/car/stop" });
-  const clear = await app.inject({ method: "DELETE", url: "/api/car/route" });
+  const go = await app.inject({ method: "POST", url: "/api/taxis/1/go" });
+  const stop = await app.inject({ method: "POST", url: "/api/taxis/1/stop" });
+  const clear = await app.inject({ method: "DELETE", url: "/api/taxis/1/route" });
 
   expect([go.statusCode, stop.statusCode, clear.statusCode]).toEqual([204, 204, 204]);
   expect(bridge.engage).toHaveBeenCalled();
@@ -153,7 +153,7 @@ test("go, stop and clearing the route are passed to the taxi", async () => {
 test("go without a route is a conflict", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "POST", url: "/api/car/go" });
+  const response = await app.inject({ method: "POST", url: "/api/taxis/1/go" });
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ error: "the taxi has no route" });
@@ -172,7 +172,7 @@ test("places the car on the lane nearest the click", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/car/position",
+    url: "/api/taxis/1/position",
     payload: { x: 3, y: -0.5 },
   });
 
@@ -185,7 +185,7 @@ test("refuses a click too far from any lane", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/car/destination",
+    url: "/api/taxis/1/destination",
     payload: { x: 5, y: 40 },
   });
 
@@ -199,7 +199,7 @@ test("refuses to drive while the car is disconnected", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/car/destination",
+    url: "/api/taxis/1/destination",
     payload: { x: 5, y: 0 },
   });
 
@@ -209,7 +209,11 @@ test("refuses to drive while the car is disconnected", async () => {
 test("rejects a click without coordinates", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "POST", url: "/api/car/destination", payload: {} });
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/taxis/1/destination",
+    payload: {},
+  });
 
   expect(response.statusCode).toBe(400);
 });
@@ -299,4 +303,13 @@ test("a recording's name cannot reach outside the recordings directory", async (
   const response = await app.inject({ method: "GET", url: "/api/recordings/..%2Fpackage" });
 
   expect(response.statusCode).toBe(400);
+});
+
+test("a command for a taxi that does not exist is not found", async () => {
+  const { app } = await appWith(parked);
+
+  const response = await app.inject({ method: "POST", url: "/api/taxis/7/go" });
+
+  expect(response.statusCode).toBe(404);
+  expect(response.json()).toEqual({ error: "there is no taxi 7" });
 });

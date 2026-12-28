@@ -13,7 +13,8 @@ import type {
 } from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
-import { Car, NotReadyError } from "../car/car.ts";
+import { NotReadyError, type Car } from "../car/car.ts";
+import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { Shift } from "../game/shift.ts";
 import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
@@ -28,7 +29,7 @@ import type { World } from "../world/world.ts";
 import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
 
 export type AppOptions = {
-  car: Car;
+  fleet: Fleet;
   shift: Shift;
   world: World;
   footfall: Footfall;
@@ -57,7 +58,7 @@ const point = {
 };
 
 export async function buildApp({
-  car,
+  fleet,
   shift,
   world,
   footfall,
@@ -113,16 +114,46 @@ export async function buildApp({
     (request) => lanePoseAt(request.query),
   );
 
-  const onLaneClick = (path: string, act: (pose: Pose) => Promise<void>) =>
-    app.post<{ Body: ClickRequest }>(path, { schema: { body: point } }, async (request) => {
-      const pose = lanePoseAt(request.body);
-      await act(pose);
-      request.log.info({ pose }, path);
-      return pose;
+  type TaxiParams = { Params: { id: number } };
+  const taxiParams = {
+    type: "object",
+    required: ["id"],
+    properties: { id: { type: "integer" } },
+  };
+
+  const onLaneClick = (action: string, act: (car: Car, pose: Pose) => Promise<void>) =>
+    app.post<TaxiParams & { Body: ClickRequest }>(
+      `/api/taxis/:id/${action}`,
+      { schema: { params: taxiParams, body: point } },
+      async (request) => {
+        const pose = lanePoseAt(request.body);
+        await act(fleet.car(request.params.id), pose);
+        request.log.info({ taxi: request.params.id, pose }, action);
+        return pose;
+      },
+    );
+  onLaneClick("position", (car, pose) => car.place(pose));
+  onLaneClick("destination", (car, pose) => car.setDestination(pose));
+  onLaneClick("waypoints", (car, pose) => car.addWaypoint(pose));
+
+  const onTaxiCommand = (
+    method: "POST" | "DELETE",
+    action: string,
+    act: (car: Car) => Promise<void>,
+  ) =>
+    app.route<TaxiParams>({
+      method,
+      url: `/api/taxis/:id/${action}`,
+      schema: { params: taxiParams },
+      handler: async (request, reply) => {
+        await act(fleet.car(request.params.id));
+        request.log.info({ taxi: request.params.id }, `${method} ${action}`);
+        reply.status(204);
+      },
     });
-  onLaneClick("/api/car/position", (pose) => car.place(pose));
-  onLaneClick("/api/car/destination", (pose) => car.setDestination(pose));
-  onLaneClick("/api/car/waypoints", (pose) => car.addWaypoint(pose));
+  onTaxiCommand("POST", "go", (car) => car.go());
+  onTaxiCommand("POST", "stop", (car) => car.stop());
+  onTaxiCommand("DELETE", "route", (car) => car.clearRoute());
 
   const onCommand = (method: "POST" | "DELETE", path: string, act: () => Promise<void>) =>
     app.route({
@@ -134,9 +165,6 @@ export async function buildApp({
         reply.status(204);
       },
     });
-  onCommand("POST", "/api/car/go", () => car.go());
-  onCommand("POST", "/api/car/stop", () => car.stop());
-  onCommand("DELETE", "/api/car/route", () => car.clearRoute());
   onCommand("POST", "/api/shift", async () => shift.start(Date.now()));
   onCommand("DELETE", "/api/shift", async () => shift.end(Date.now()));
 
@@ -230,9 +258,12 @@ export async function buildApp({
   const broadcast = () => {
     const now = Date.now();
     const message: StreamMessage = {
-      car: car.state,
-      plan: car.plan,
-      eta: car.state && estimateArrival(car.state, laneletsById),
+      taxis: fleet.taxis.map(({ id, car }) => ({
+        id,
+        car: car.state,
+        plan: car.plan,
+        eta: car.state && estimateArrival(car.state, laneletsById),
+      })),
       shift: shift.snapshot,
       objects: [...world.objects, ...traffic.objects],
       footfall: footfall.level,
@@ -258,6 +289,7 @@ function flatten({ x, y }: { x: number; y: number }) {
 
 function statusOf(error: Error & { statusCode?: number }) {
   if (error instanceof OffRoadError) return 422;
+  if (error instanceof UnknownTaxiError) return 404;
   if (error instanceof NotReadyError) return 409;
   if (error instanceof CommandError) return 502;
   return error.statusCode ?? 500;

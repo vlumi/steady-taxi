@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import type {
@@ -25,6 +25,7 @@ import { KERB_SET_BACK, type Footfall } from "../world/footfall.ts";
 import type { Signals } from "../world/signals.ts";
 import type { Traffic } from "../world/traffic.ts";
 import type { World } from "../world/world.ts";
+import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
 
 export type AppOptions = {
   car: Car;
@@ -37,6 +38,7 @@ export type AppOptions = {
   crosswalks: Crosswalk[];
   trafficLights: TrafficLight[];
   maxSnapDistance: number;
+  recordingsDir: string;
   webRoot?: string;
   logger?: FastifyBaseLogger | boolean;
 };
@@ -65,6 +67,7 @@ export async function buildApp({
   crosswalks,
   trafficLights,
   maxSnapDistance,
+  recordingsDir,
   webRoot,
   logger,
 }: AppOptions) {
@@ -203,18 +206,43 @@ export async function buildApp({
     streams.add(socket);
     socket.on("close", () => streams.delete(socket));
   });
+  const recorder = new Recorder(recordingsDir, roadMap);
+  onCommand("POST", "/api/recording", () => recorder.start(Date.now()));
+  onCommand("DELETE", "/api/recording", async () => recorder.stop());
+  app.get("/api/recordings", () => recorder.list());
+  app.get<{ Params: { name: string } }>(
+    "/api/recordings/:name",
+    {
+      schema: {
+        params: {
+          type: "object",
+          properties: { name: { type: "string", pattern: RECORDING_NAME } },
+        },
+      },
+    },
+    (request, reply) => {
+      const path = recorder.pathOf(request.params.name);
+      if (!existsSync(path)) return reply.status(404).send({ error: "no such recording" });
+      return reply.type("application/x-ndjson").send(createReadStream(path));
+    },
+  );
+
   const broadcast = () => {
-    const message = JSON.stringify({
+    const now = Date.now();
+    const message: StreamMessage = {
       car: car.state,
       plan: car.plan,
       eta: car.state && estimateArrival(car.state, laneletsById),
       shift: shift.snapshot,
       objects: [...world.objects, ...traffic.objects],
       footfall: footfall.level,
-      signals: signals.at(Date.now()),
+      signals: signals.at(now),
       traffic: traffic.level,
-    } satisfies StreamMessage);
-    for (const stream of streams) stream.send(message);
+      recording: recorder.recording,
+    };
+    recorder.capture(message, now);
+    const text = JSON.stringify(message);
+    for (const stream of streams) stream.send(text);
   };
 
   if (webRoot && existsSync(webRoot)) {

@@ -59,3 +59,26 @@ function utm(latitude: number, longitude: number, zone: number) {
 function radians(degrees: number) {
   return (degrees * Math.PI) / 180;
 }
+
+export type Unprojector = (x: number, y: number) => { latitude: number; longitude: number };
+
+const METRES_PER_DEGREE = (Math.PI / 180) * SEMI_MAJOR_AXIS;
+
+/**
+ * The inverse of a projector near a known coordinate, by stepping towards the
+ * target with the rough size of a degree there until the projection agrees.
+ */
+export function unprojectorNear(
+  project: Projector,
+  near: { latitude: number; longitude: number },
+): Unprojector {
+  return (x, y) => {
+    let { latitude, longitude } = near;
+    for (let step = 0; step < 20; step++) {
+      const reached = project(latitude, longitude);
+      latitude += (y - reached.y) / METRES_PER_DEGREE;
+      longitude += (x - reached.x) / (METRES_PER_DEGREE * Math.cos(radians(latitude)));
+    }
+    return { latitude, longitude };
+  };
+}

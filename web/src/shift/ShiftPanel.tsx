@@ -5,10 +5,10 @@ import { patienceLeft, patienceLevel } from "./patience.ts";
 
 const ANNOUNCE_FOR_MS = 5000;
 
-type Props = { shift: ShiftState; run: (action: () => Promise<void>) => void };
+/** Without `run` the panel only shows the shift, as when replaying one. */
+type Props = { shift: ShiftState; run?: (action: () => Promise<void>) => void; now?: number };
 
-export function ShiftPanel({ shift, run }: Props) {
-  const now = Date.now();
+export function ShiftPanel({ shift, run, now = Date.now() }: Props) {
   const news =
     shift.lastEvent && now - shift.lastEvent.at < ANNOUNCE_FOR_MS ? shift.lastEvent.text : null;
 
@@ -30,16 +30,22 @@ export function ShiftPanel({ shift, run }: Props) {
               <RideRow key={ride.id} ride={ride} now={now} />
             ))}
           </ul>
-          <p className="hint">
-            Stop inside a numbered circle to pick that passenger up, then inside their drop-off
-            circle. Any lane in the circle will do.
-          </p>
-          <button onClick={() => run(endShift)}>End shift</button>
+          {run && (
+            <>
+              <p className="hint">
+                Stop inside a numbered circle to pick that passenger up, then inside their drop-off
+                circle. Any lane in the circle will do.
+              </p>
+              <button onClick={() => run(endShift)}>End shift</button>
+            </>
+          )}
         </>
       ) : (
-        <button className="primary" onClick={() => run(startShift)}>
-          Start shift
-        </button>
+        run && (
+          <button className="primary" onClick={() => run(startShift)}>
+            Start shift
+          </button>
+        )
       )}
       {news && (
         <p className="news" role="status">

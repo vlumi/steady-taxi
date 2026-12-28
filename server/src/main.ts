@@ -2,6 +2,7 @@ import { pino } from "pino";
 import { connectBridge, followState } from "./car/bridge.ts";
 import { Car } from "./car/car.ts";
 import { loadConfig } from "./config.ts";
+import { doorkeeper } from "./game/doors.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
 import { laneGraphOf } from "./map/graph.ts";
@@ -50,10 +51,14 @@ const { app, broadcast } = await buildApp({
   logger: log,
 });
 
+const keepDoors = doorkeeper(shift, car, log);
 followState(config.bridgeUrl, log, (state) => {
   if (!state) log.warn("bridge disconnected");
   car.state = state;
-  if (state) shift.tick(state, Date.now());
+  if (state) {
+    shift.tick(state, Date.now());
+    keepDoors();
+  }
   broadcast();
 });
 

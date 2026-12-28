@@ -16,4 +16,5 @@ export const parked: CarState = {
   path: [],
   slowingFor: [],
   remaining: null,
+  doors: ["closed", "closed"],
 };

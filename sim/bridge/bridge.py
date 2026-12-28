@@ -16,6 +16,9 @@ import tornado.ioloop
 import tornado.web
 import tornado.websocket
 from autoware_adapi_v1_msgs.msg import (
+    DoorCommand,
+    DoorStatus,
+    DoorStatusArray,
     HazardLights,
     LocalizationInitializationState,
     MotionState,
@@ -32,6 +35,7 @@ from autoware_adapi_v1_msgs.srv import (
     ChangeOperationMode,
     ClearRoute,
     InitializeLocalization,
+    SetDoorCommand,
     SetRoutePoints,
 )
 from autoware_internal_msgs.msg import MissionRemainingDistanceTime
@@ -86,6 +90,12 @@ SIGNAL_COLORS = {
     "green": TrafficLightElement.GREEN,
 }
 
+DOORS = {
+    DoorStatus.OPENED: "open",
+    DoorStatus.CLOSED: "closed",
+    DoorStatus.OPENING: "opening",
+    DoorStatus.CLOSING: "closing",
+}
 INDICATORS = {TurnIndicators.LEFT: "left", TurnIndicators.RIGHT: "right"}
 FACTOR_STATUS = {VelocityFactor.APPROACHING: "approaching", VelocityFactor.STOPPED: "stopped"}
 
@@ -132,6 +142,7 @@ class Car(Node):
             "path": [],
             "slowingFor": [],
             "remaining": None,
+            "doors": [],
         }
         self.initialize = self.create_client(InitializeLocalization, "/api/localization/initialize")
         self.set_route = self.create_client(SetRoutePoints, "/api/routing/set_route_points")
@@ -139,6 +150,7 @@ class Car(Node):
         self.clear_route = self.create_client(ClearRoute, "/api/routing/clear_route")
         self.engage = self.create_client(ChangeOperationMode, "/api/operation_mode/change_to_autonomous")
         self.stop = self.create_client(ChangeOperationMode, "/api/operation_mode/change_to_stop")
+        self.doors = self.create_client(SetDoorCommand, "/api/vehicle/doors/command")
 
         self.create_subscription(VehicleKinematics, "/api/vehicle/kinematics", self.on_kinematics, LATEST)
         self.create_subscription(
@@ -164,6 +176,12 @@ class Car(Node):
 
         self.create_subscription(VehicleStatus, "/api/vehicle/status", self.on_status, LATEST)
         self.create_subscription(Trajectory, "/planning/trajectory", self.on_trajectory, LATEST)
+        self.create_subscription(
+            DoorStatusArray,
+            "/api/vehicle/doors/status",
+            lambda m: self.state.update(doors=[DOORS.get(door.status, "unknown") for door in m.doors]),
+            LATCHED,
+        )
         self.create_subscription(
             VelocityFactorArray, "/api/planning/velocity_factors", self.on_velocity_factors, LATEST
         )
@@ -329,6 +347,13 @@ def initialize_request(car, body):
     return InitializeLocalization.Request(pose=[stamped])
 
 
+def doors_request(car, body):
+    command = DoorCommand.OPEN if body["open"] else DoorCommand.CLOSE
+    return SetDoorCommand.Request(
+        doors=[DoorCommand(index=index, command=command) for index in range(len(car.state["doors"]))]
+    )
+
+
 def route_request(car, body):
     request = SetRoutePoints.Request(
         goal=pose_of(body),
@@ -408,6 +433,7 @@ async def serve(car):
             (r"/route/clear", *call(car.clear_route, lambda *_: ClearRoute.Request())),
             (r"/engage", *call(car.engage, lambda *_: ChangeOperationMode.Request())),
             (r"/stop", *call(car.stop, lambda *_: ChangeOperationMode.Request())),
+            (r"/doors", *call(car.doors, doors_request)),
         ]
     ).listen(PORT)
     logging.info("bridge listening on %d", PORT)

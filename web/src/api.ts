@@ -71,6 +71,7 @@ const RECONNECT_DELAY_MS = 1000;
 const NO_SHIFT: ShiftState = {
   running: false,
   zoneRadius: 0,
+  boarding: false,
   rides: [],
   earnings: 0,
   delivered: 0,

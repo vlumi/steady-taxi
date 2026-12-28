@@ -56,6 +56,7 @@ async function appWith(state: CarState | null) {
     clearRoute: vi.fn(async () => {}),
     engage: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
+    setDoors: vi.fn(async () => {}),
     syncObjects: vi.fn(async () => {}),
     showSignals: vi.fn(async () => {}),
   } satisfies Bridge;

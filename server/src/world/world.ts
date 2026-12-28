@@ -1,5 +1,5 @@
 import type { Point, Pose, WorldObject } from "@steady-taxi/protocol";
-import { distance } from "../map/geometry.ts";
+import { distance, lerp, type Point3 } from "../map/geometry.ts";
 
 type Kind = WorldObject["kind"];
 
@@ -8,19 +8,42 @@ const SIZES: Record<Kind, Pick<WorldObject, "length" | "width" | "height">> = {
   pedestrian: { length: 0.6, width: 0.6, height: 1.7 },
 };
 
+const WALKING_SPEED = 1.3;
+
+type Walk = { from: Point3; to: Point3; startedAt: number };
+
 /** Everything on the road besides the taxi. */
 export class World {
-  private readonly placed = new Map<number, WorldObject>();
+  private readonly things = new Map<number, WorldObject>();
+  private readonly walks = new Map<number, Walk>();
   private nextId = 1;
 
   get objects(): WorldObject[] {
-    return [...this.placed.values()];
+    return [...this.things.values()];
   }
 
   place(kind: Kind, pose: Pose): WorldObject {
     const object = { id: this.nextId++, kind, ...pose, speed: 0, ...SIZES[kind] };
-    this.placed.set(object.id, object);
+    this.things.set(object.id, object);
     return object;
+  }
+
+  /** Sends a pedestrian walking from one point to another, to vanish on arrival. */
+  walk(from: Point3, to: Point3, now: number): WorldObject {
+    const yaw = Math.atan2(to.y - from.y, to.x - from.x);
+    const walker = { ...this.place("pedestrian", { ...from, yaw }), speed: WALKING_SPEED };
+    this.things.set(walker.id, walker);
+    this.walks.set(walker.id, { from, to, startedAt: now });
+    return walker;
+  }
+
+  /** Moves everything that moves to where it is at this moment. */
+  tick(now: number) {
+    for (const [id, { from, to, startedAt }] of this.walks) {
+      const progress = (WALKING_SPEED * (now - startedAt)) / 1000 / distance(from, to);
+      if (progress >= 1) this.remove(id);
+      else this.things.set(id, { ...this.things.get(id)!, ...lerp(from, to, progress) });
+    }
   }
 
   /** Removes the object nearest the point, if one is within reach. */
@@ -28,11 +51,17 @@ export class World {
     const nearest = this.objects
       .filter((object) => distance(object, point) <= reach)
       .sort((a, b) => distance(a, point) - distance(b, point))[0];
-    if (nearest) this.placed.delete(nearest.id);
+    if (nearest) this.remove(nearest.id);
     return nearest;
   }
 
   clear() {
-    this.placed.clear();
+    this.things.clear();
+    this.walks.clear();
+  }
+
+  private remove(id: number) {
+    this.things.delete(id);
+    this.walks.delete(id);
   }
 }

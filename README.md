@@ -24,7 +24,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
 - **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. A pedestrian put on a zebra crossing walks across it. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
-**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away.
+**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
 
 **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 
@@ -32,7 +32,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.
 
-**Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
+**Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. The doors open while a passenger gets in or out. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
 It needs Node.js 26, Docker, and Autoware's sample map in `~/autoware_data/maps/sample-map-planning` (set `MAP_PATH` for another map directory). The car has no perception: it sees only the obstacles the sandbox places.
 

@@ -20,6 +20,8 @@ const road: RoadLanelet = {
     { x: 0, y: 0, z: 2 },
     { x: 10, y: 0, z: 2 },
   ],
+  speedLimit: 10,
+  turn: "straight",
 };
 
 async function appWith(state: CarState | null) {

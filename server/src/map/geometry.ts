@@ -37,3 +37,7 @@ export function projectOntoSegment(target: Point, a: Point3, b: Point3): Project
   const point = lerp(a, b, t);
   return { point, distance: distance(target, point), yaw: Math.atan2(dy, dx) };
 }
+
+export function lengthOf(line: Point[]) {
+  return line.slice(1).reduce((sum, point, i) => sum + distance(line[i]!, point), 0);
+}

@@ -7,7 +7,13 @@ export type RoadLanelet = {
   left: Point3[];
   right: Point3[];
   centerline: Point3[];
+  /** Metres per second. */
+  speedLimit: number;
+  turn: "left" | "right" | "straight";
 };
+
+const KMH_PER_MS = 3.6;
+const UNTAGGED_SPEED_LIMIT_KMH = 30;
 
 type Tag = { k: string; v: string };
 type OsmNode = { id: string; lat: string; lon: string; tag?: Tag[] };
@@ -49,7 +55,17 @@ export function parseRoadLanelets(xml: string, project: Projector): RoadLanelet[
     };
     if (!stored.left || !stored.right) return [];
     const { left, right } = alongTravel(stored.left, stored.right);
-    return { id: Number(relation.id), left, right, centerline: centerlineOf(left, right) };
+    return {
+      id: Number(relation.id),
+      left,
+      right,
+      centerline: centerlineOf(left, right),
+      speedLimit: Number(tags.speed_limit ?? UNTAGGED_SPEED_LIMIT_KMH) / KMH_PER_MS,
+      turn:
+        tags.turn_direction === "left" || tags.turn_direction === "right"
+          ? tags.turn_direction
+          : "straight",
+    };
   });
 }
 

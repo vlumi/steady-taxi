@@ -32,6 +32,7 @@ export type CarState = {
   path: [number, number][];
   slowingFor: SlowDownReason[];
   remaining: { distance: number; time: number } | null;
+  doors: ("open" | "closed" | "opening" | "closing" | "unknown")[];
 };
 
 /** Something ahead that the planner is slowing or has stopped for. */
@@ -64,6 +65,8 @@ export type ShiftState = {
   running: boolean;
   /** Metres from a zone's centre within which the taxi may stop to serve it. */
   zoneRadius: number;
+  /** A passenger is getting in or out, so the doors should be open. */
+  boarding: boolean;
   rides: Ride[];
   earnings: number;
   delivered: number;

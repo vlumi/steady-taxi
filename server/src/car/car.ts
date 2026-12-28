@@ -49,6 +49,11 @@ export class Car {
     await this.bridge.stop();
   }
 
+  async setDoors(open: boolean) {
+    this.connected();
+    await this.bridge.setDoors(open);
+  }
+
   async clearRoute() {
     const state = this.connected();
     this.plan = null;

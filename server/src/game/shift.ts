@@ -22,7 +22,7 @@ export type ShiftRules = {
 export const DEFAULT_RULES: ShiftRules = {
   zoneRadius: 12,
   patience: 150,
-  boarding: 2,
+  boarding: 4,
   maxWaiting: 3,
   spawnEvery: [15, 40],
   minRideDistance: 120,
@@ -32,6 +32,8 @@ export const DEFAULT_RULES: ShiftRules = {
 };
 
 const STANDING_SPEED = 0.1;
+/** The doors stay open this long after a passenger has got in or out. */
+const DOORS_LINGER_MS = 1500;
 
 /**
  * A shift of ride requests. The taxi carries one passenger at a time and serves a
@@ -43,6 +45,7 @@ export class Shift {
   private nextRequestAt = 0;
   private standingSince: number | null = null;
   private tip = 0;
+  private doorsOpenUntil = 0;
 
   private readonly lanes: RoadLanelet[];
   private readonly rules: ShiftRules;
@@ -66,7 +69,7 @@ export class Shift {
   }
 
   end(now: number) {
-    this.state = { ...this.state, running: false, rides: [] };
+    this.state = { ...this.state, running: false, boarding: false, rides: [] };
     this.announce(now, `Shift over: ${this.state.delivered} delivered`);
   }
 
@@ -77,44 +80,49 @@ export class Shift {
     this.request(now);
 
     const standing = car.pose !== null && Math.abs(car.speed ?? 0) < STANDING_SPEED;
-    if (!standing) {
+    const due = standing ? this.serviceDueAt(car.pose!) : undefined;
+    if (!due) {
       this.standingSince = null;
+      this.update({ boarding: standing && now < this.doorsOpenUntil });
       return;
     }
     this.standingSince ??= now;
-    if (now - this.standingSince >= this.rules.boarding * 1000) this.serve(car.pose!, now);
+    this.update({ boarding: true });
+    if (now - this.standingSince < this.rules.boarding * 1000) return;
+
+    if (due.status === "riding") this.setDown(due, now);
+    else this.pickUp(due, now);
+    this.standingSince = null;
+    this.doorsOpenUntil = now + DOORS_LINGER_MS;
   }
 
-  private serve(at: Point, now: number) {
+  /** The ride the taxi could serve where it stands: its passenger's drop-off, or a pickup. */
+  private serviceDueAt(at: Point): Ride | undefined {
     const inZone = (centre: Point) => distance(at, centre) <= this.rules.zoneRadius;
     const aboard = this.state.rides.find((ride) => ride.status === "riding");
+    if (aboard) return inZone(aboard.dropoff) ? aboard : undefined;
+    return this.state.rides.find((ride) => ride.status === "waiting" && inZone(ride.pickup));
+  }
 
-    if (aboard) {
-      if (!inZone(aboard.dropoff)) return;
-      const paid = aboard.fare + this.tip;
-      this.update({
-        rides: this.state.rides.filter((ride) => ride !== aboard),
-        earnings: this.state.earnings + paid,
-        delivered: this.state.delivered + 1,
-      });
-      this.announce(now, `Delivered: +${paid.toFixed(2)}`);
-      this.standingSince = null;
-      return;
-    }
-
-    const waiting = this.state.rides.find(
-      (ride) => ride.status === "waiting" && inZone(ride.pickup),
-    );
-    if (!waiting) return;
-    const patienceLeft = (waiting.expiresAt - now) / (waiting.expiresAt - waiting.requestedAt);
-    this.tip = waiting.fare * this.rules.topTip * patienceLeft;
+  private setDown(ride: Ride, now: number) {
+    const paid = ride.fare + this.tip;
     this.update({
-      rides: this.state.rides.map((ride) =>
-        ride === waiting ? { ...ride, status: "riding" as const } : ride,
+      rides: this.state.rides.filter((other) => other !== ride),
+      earnings: this.state.earnings + paid,
+      delivered: this.state.delivered + 1,
+    });
+    this.announce(now, `Delivered: +${paid.toFixed(2)}`);
+  }
+
+  private pickUp(ride: Ride, now: number) {
+    const patienceLeft = (ride.expiresAt - now) / (ride.expiresAt - ride.requestedAt);
+    this.tip = ride.fare * this.rules.topTip * patienceLeft;
+    this.update({
+      rides: this.state.rides.map((other) =>
+        other === ride ? { ...other, status: "riding" as const } : other,
       ),
     });
     this.announce(now, "Passenger aboard");
-    this.standingSince = null;
   }
 
   private expire(now: number) {
@@ -162,6 +170,7 @@ export class Shift {
     return {
       running: false,
       zoneRadius: this.rules.zoneRadius,
+      boarding: false,
       rides: [],
       earnings: 0,
       delivered: 0,

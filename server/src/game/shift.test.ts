@@ -166,3 +166,24 @@ test("ending the shift clears the requests and keeps the tally", () => {
   expect(shift.snapshot).toMatchObject({ running: false, rides: [], delivered: 1 });
   expect(shift.snapshot.lastEvent?.text).toBe("Shift over: 1 delivered");
 });
+
+test("the doors are wanted open from stopping in a zone until a moment after boarding", () => {
+  const shift = startedShift();
+
+  shift.tick(standingAt(25, 0), 10_000);
+  expect(shift.snapshot.boarding).toBe(true);
+  stand(shift, standingAt(25, 0), 11_000, 1);
+  expect(shift.snapshot.rides[0]?.status).toBe("riding");
+  expect(shift.snapshot.boarding).toBe(true);
+
+  shift.tick(drivingAt(30, 0), 14_000);
+  expect(shift.snapshot.boarding).toBe(false);
+});
+
+test("the doors are not wanted open where there is nobody to serve", () => {
+  const shift = startedShift();
+
+  stand(shift, standingAt(25, 11), 10_000, 5);
+
+  expect(shift.snapshot.boarding).toBe(false);
+});

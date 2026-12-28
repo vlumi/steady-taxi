@@ -13,6 +13,7 @@ export type Bridge = {
   clearRoute(): Promise<void>;
   engage(): Promise<void>;
   stop(): Promise<void>;
+  setDoors(open: boolean): Promise<void>;
   /** Makes the objects the car perceives exactly these. */
   syncObjects(objects: WorldObject[]): Promise<void>;
   /** Tells the car what the traffic lights show; it has to be told again every moment. */
@@ -36,6 +37,7 @@ export function connectBridge(baseUrl: string): Bridge {
     clearRoute: () => command("/route/clear"),
     engage: () => command("/engage"),
     stop: () => command("/stop"),
+    setDoors: (open) => command("/doors", { open }),
     syncObjects: (objects) => command("/objects", objects, "PUT"),
     showSignals: (signals) => command("/signals", signals, "PUT"),
   };

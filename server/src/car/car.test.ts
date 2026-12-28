@@ -20,6 +20,7 @@ function carIn(state: CarState | null) {
     clearRoute: record("clearRoute"),
     engage: record("engage"),
     stop: record("stop"),
+    setDoors: record("setDoors"),
     syncObjects: record("syncObjects"),
     showSignals: record("showSignals"),
   } satisfies Bridge;

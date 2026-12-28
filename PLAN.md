@@ -34,7 +34,9 @@ Smaller ideas to fit in where they belong: a camera that follows the taxi, a tra
 - `change_route_points` also works on a route that is set but not yet driven. `change_to_stop` brakes to a halt and keeps the route, and after it `clear_route` is accepted. `localization/initialize` moves an already placed car, but leaves a stale route behind, so the route is cleared first.
 - `set_route_points` takes waypoints, visited in order before the goal.
 - The bridge reports ready (localization state published, AD API services up) about 15 s after `docker compose up`, with the image already pulled.
-- The 15 km/h top speed is Autoware's default `max_vel` in `autoware_planning_config`'s scenario planning `common.param.yaml`, not the map. `sim/planning/common.param.yaml` is mounted over it with a higher cap and acceleration; the taxi then keeps to the lanes' own limits, mostly 30 km/h.
+- The 15 km/h top speed is Autoware's default `max_vel` in `autoware_planning_config`'s scenario planning `common.param.yaml`, not the map. `sim/car/tuning.yaml` lists the parameters changed when the car starts; with a higher cap and acceleration the taxi keeps to the lanes' own limits, mostly 30 km/h.
+- The mission planner reads its parameters once, at start. With its default 1 m tolerance, a taxi that settles 1.2 m short of a goal on a curved lane never arrives; the tolerance is widened to 2.5 m.
+- Autoware's `/planning/mission_remaining_distance_time` gives a good remaining distance, but its time assumes the velocity cap throughout.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
 
 ## Open questions for step 2

@@ -1,0 +1,277 @@
+# Architecture
+
+This is a tour of how Steady Taxi is put together, for someone meeting it for the first time. It starts from far away and moves closer; it stops before the code. [README.md](README.md) says how to run it and what every control does, and [PLAN.md](PLAN.md) records what was learned about Autoware along the way.
+
+## The idea in one paragraph
+
+Each taxi is a complete [Autoware](https://autoware.org) self-driving stack running in a container, driving a simulated vehicle. Nothing in this project plans a path or steers: it only tells Autoware where the taxi is and where it should go, tells it what is on the road, and draws what Autoware reports back. Everything around the taxi (other traffic, pedestrians, traffic lights, passengers) is a small simulation of this project's own, fed to Autoware as if its sensors had seen it.
+
+## From far away
+
+There are three layers: a web page, one Node server, and one pair of containers per taxi.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    page["Web page<br/>(React)"]
+  end
+
+  subgraph Host["Your machine"]
+    server["Server<br/>(Node)"]
+    map[("Map directory<br/>Lanelet2 file")]
+  end
+
+  subgraph Taxi1["Taxi 1 (containers)"]
+    bridge1["Bridge"]
+    autoware1["Autoware<br/>planning simulator"]
+  end
+
+  subgraph Taxi2["Taxi 2 (containers)"]
+    bridge2["Bridge"]
+    autoware2["Autoware<br/>planning simulator"]
+  end
+
+  page -- "clicks and buttons (HTTP)" --> server
+  server -- "everything to draw (WebSocket)" --> page
+  server -- "commands, world (HTTP)" --> bridge1
+  bridge1 -- "taxi state (WebSocket)" --> server
+  server <--> bridge2
+  bridge1 <-- "ROS 2" --> autoware1
+  bridge2 <-- "ROS 2" --> autoware2
+  map --> server
+  map --> autoware1
+  map --> autoware2
+```
+
+| Layer    | What it is                                        | What it is responsible for                                                           |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Web page | A React app, in `web/`                            | Drawing the map and everything on it; turning clicks into requests                   |
+| Server   | One Node process, in `server/`                    | Understanding the map, commanding the taxis, simulating the world, running the shift |
+| Taxi     | Two containers from the Autoware image, in `sim/` | Autoware decides how to drive; the bridge translates between Autoware and plain JSON |
+| Protocol | Shared TypeScript types, in `protocol/`           | The shapes of the messages between the page and the server                           |
+
+Three facts shape the rest:
+
+- **The server is the only thing that knows about everything.** The page never talks to a taxi, and taxis never talk to each other.
+- **A taxi is a whole Autoware of its own.** Two taxis are two separate simulators that do not share anything; the server tells each one where the other is.
+- **The map is read twice**, by the server and by every Autoware, and both must agree about it.
+
+## How Autoware is used
+
+Autoware is normally fed by sensors on a real car. Here it runs as its _planning simulator_: localization, perception and the vehicle itself are replaced by simple stand-ins, and the planning and control parts are the real ones. It runs headless, from the project's published container image, unmodified.
+
+```mermaid
+flowchart TB
+  subgraph car["car container"]
+    direction TB
+    adapi["AD API<br/>(Autoware's public interface)"]
+    planning["Planning and control<br/>(the real thing)"]
+    vehicle["Simulated vehicle"]
+    dummy["Dummy perception<br/>(objects on request)"]
+    lights["Traffic light input"]
+    maploader["Map loader"]
+    adapi --> planning
+    planning --> vehicle
+    vehicle --> planning
+    dummy --> planning
+    lights --> planning
+    maploader --> planning
+  end
+
+  subgraph bridgec["bridge container (same network)"]
+    bridge["Bridge<br/>(Python, ROS 2 node + web server)"]
+  end
+
+  server["Server"]
+
+  server -- "JSON over HTTP and WebSocket" --> bridge
+  bridge -- "place, route, go, stop, doors" --> adapi
+  adapi -- "pose, speed, state, reasons" --> bridge
+  bridge -- "cars and pedestrians" --> dummy
+  bridge -- "light colours" --> lights
+```
+
+The project touches Autoware through four doors, and nothing else:
+
+1. **The AD API**, Autoware's stable interface for applications. It is used to put the taxi somewhere, give it a route (a goal and optional waypoints), switch between driving and stopped, and open the doors. The same API reports the pose, speed, indicators, the state of the route, and _why_ the taxi is slowing (a crossing, a light, something in its way).
+2. **The simulator's object input.** The taxi has no sensors, so the only things it can see are the ones announced here: each parked car, pedestrian and traffic car is published as an object with a position, size and speed.
+3. **The simulator's traffic light input.** The colour of every light is published by its identifier in the map.
+4. **Files given to the container at start**: the map, and a short list of planning parameters to change (see below).
+
+The **bridge** exists because Autoware speaks ROS 2, which does not travel well out of a container on a desktop machine. It is one Python file that runs inside a second container sharing the car's network, speaks ROS 2 on one side and plain JSON on the other, and holds no logic of its own: it forwards commands and streams the taxi's state.
+
+Two things are adjusted when a car starts, without changing the image:
+
+- **Planning parameters** (`sim/car/tuning.yaml`): the speed cap is lifted so the lanes' own limits apply, acceleration is livelier, and the tolerance for "arrived" is wider.
+- **The map file**: the car loads a generated copy of the map with extra zebra crossings in it (see [The map](#the-map)).
+
+## What happens when you click
+
+The page shows tools; a click on the map goes to the server as a point, and the server works out what it means. Driving is always a conversation between the server and Autoware, never a single command.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant Page as Web page
+  participant Server
+  participant Bridge
+  participant Autoware
+
+  You->>Page: click with "Destination"
+  Page->>Server: point on the map
+  Server->>Server: snap to the nearest lane,<br/>facing the lane's direction
+  Server->>Bridge: set route to that pose
+  Bridge->>Autoware: AD API: set route
+  Autoware-->>Bridge: route accepted
+  You->>Page: press Go
+  Page->>Server: go
+  Server->>Server: wait until Autoware says<br/>autonomous mode is available
+  Server->>Bridge: engage
+  Bridge->>Autoware: AD API: change to autonomous
+  loop many times a second
+    Autoware-->>Bridge: pose, speed, state, reasons
+    Bridge-->>Server: taxi state
+    Server-->>Page: everything to draw
+  end
+  Autoware-->>Server: route state: arrived
+```
+
+Two details are worth knowing:
+
+- **Clicks are snapped to lanes.** Autoware needs a pose on a lane, facing along it. The server finds the nearest lane and its direction, and the page shows the result as a faint marker under the pointer before you click.
+- **The server knows the sequences.** Placing a taxi that is driving means stopping it, waiting until it has stopped, clearing its route and only then moving it. Those sequences live in the server's `car` module, so the page only ever asks for outcomes.
+
+## Inside the server
+
+The server is grouped by subject. Each group knows one thing; `main.ts` wires them together.
+
+```mermaid
+flowchart TB
+  http["http<br/>routes and the stream to the page"]
+
+  subgraph domains[" "]
+    direction LR
+    mapd["map<br/>lanes, crossings, lights,<br/>snapping, lane graph"]
+    card["car<br/>one taxi's commands and state,<br/>the fleet, arrival estimates"]
+    world["world<br/>obstacles, pedestrians,<br/>traffic, light cycles"]
+    game["game<br/>the shift: rides, fares, doors"]
+    rec["recording<br/>sessions saved to files"]
+  end
+
+  bridges["Bridges (one per taxi)"]
+
+  http --> card
+  http --> world
+  http --> game
+  http --> rec
+  http --> mapd
+  card --> bridges
+  world --> bridges
+  world --> mapd
+  game --> mapd
+  card --> mapd
+```
+
+| Group       | What it holds                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `map`       | Reading the Lanelet2 map: lanes with their direction and speed limit, zebra crossings, traffic lights, which lane leads into which, and finding the lane nearest a point |
+| `car`       | One taxi: the latest state from its bridge and the command sequences. The fleet of taxis. An arrival estimate from the route's lanes and their limits                    |
+| `world`     | Everything around the taxis that this project simulates itself                                                                                                           |
+| `game`      | The shift: where passengers wait, boarding, fares and tips, and when doors should be open                                                                                |
+| `recording` | Writing the stream of a session to a file that the page can replay                                                                                                       |
+| `http`      | The routes the page calls and the single stream it listens to                                                                                                            |
+
+### The world around the taxi
+
+Autoware simulates one car. Everything else is this project's own small simulation, advanced a few times a second:
+
+- **Obstacles**: parked cars and standing pedestrians, exactly where they were clicked.
+- **Pedestrians** walking over zebra crossings, by hand or of their own accord.
+- **Traffic**: cars that enter at the map's edges, follow lanes at the limit, queue at red lights and behind whatever is ahead, and leave where the map ends. They follow simple rules; they are not Autoware.
+- **Traffic lights**: a fixed cycle per junction, worked out from which lights stand together.
+
+```mermaid
+flowchart LR
+  subgraph serverw["Server, every tick"]
+    direction TB
+    signals["Light cycles"]
+    walkers["Pedestrians"]
+    traffic["Traffic cars"]
+    placed["Placed obstacles"]
+    others["Positions of<br/>the other taxis"]
+  end
+
+  merge(("the world<br/>as one list"))
+
+  signals --> merge
+  walkers --> merge
+  traffic --> merge
+  placed --> merge
+  others --> merge
+
+  merge -- "objects and light colours" --> a1["Autoware of taxi 1"]
+  merge -- "objects and light colours" --> a2["Autoware of taxi 2"]
+  merge -- "same list, to draw" --> page["Web page"]
+```
+
+The same list goes to every Autoware and to the page, so what you see is what each taxi has been told. A taxi's view differs from the others' in one way only: it is told about every taxi except itself.
+
+Autoware then does what it would do on a real road. It stops for a pedestrian on a crossing, waits at a red light, queues behind a car, or steers round one parked at the kerb, and it reports the reason, which the page shows as the taxi's status line.
+
+### The shift
+
+The shift is a game laid over the driving, and Autoware knows nothing about it. The server puts ride requests on lanes a taxi can reach, watches each taxi's pose and speed, and counts a pickup or drop-off when a taxi stands inside the right circle for a few seconds. The only thing it asks of Autoware is to open and close the doors.
+
+## The map
+
+The map is an Autoware map directory kept outside the repository. Its road network is a [Lanelet2](https://github.com/fzi-forschungszentrum-informatik/Lanelet2) file: lanes as pairs of left and right bounds, with crossings, traffic lights and speed limits attached.
+
+```mermaid
+flowchart LR
+  original[("Map directory<br/>lanelet2_map.osm")]
+  reader["Server's map reader"]
+  extra["Extra zebra crossings<br/>worked out from the junctions"]
+  generated[("Generated copy<br/>sim/generated/")]
+  server["Server<br/>(snapping, traffic, shift)"]
+  page["Web page<br/>(drawing)"]
+  autoware["Every Autoware"]
+
+  original --> reader
+  reader --> extra
+  reader --> server
+  extra --> server
+  extra --> generated
+  original --> generated
+  generated --> autoware
+  server -- "lanes, crossings, lights" --> page
+```
+
+- **The server reads the file itself**, in TypeScript, and projects it into the same metric coordinates Autoware uses. Every position anywhere in the system, in the page included, is in those map coordinates, so nothing is ever converted between the server and Autoware.
+- **The page gets the map from the server** as plain outlines. It knows nothing about Lanelet2.
+- **Extra crossings.** The sample map has few zebra crossings, so the server works out one for every junction arm that has none. For Autoware to yield at them they must be in _its_ map too, so a copy of the file with the crossings appended is written when the simulator starts and mounted over the original inside the car's container.
+
+## The page
+
+The page is deliberately thin. It keeps almost no state of its own: the server streams one message with everything to draw (every taxi, the world, the lights, the shift), and the page redraws from the latest one. The map is a single SVG in map coordinates, with layers for lanes, crossings, lights, objects, rides and taxis.
+
+Because one stream holds everything, **recording** is simply saving that stream, together with the map, to a file. **Replay** feeds a saved file to the same drawing code in place of the live stream, which is why a recording plays from any static web host with no server and no simulator.
+
+## Starting and stopping
+
+`npm start` does these in order:
+
+1. Checks the map is there (downloading Autoware's sample map the first time) and writes the generated copy for the cars.
+2. Starts one pair of containers per taxi and waits until each bridge answers. Each taxi is its own Compose project with its bridge on its own local port.
+3. Builds the page and starts the server, which serves the page and connects to every bridge.
+
+`npm stop` stops the containers. The server keeps nothing between runs except recordings.
+
+## Where to look next
+
+| To understand…                        | Read                                        |
+| ------------------------------------- | ------------------------------------------- |
+| What a control does, and the settings | [README.md](README.md)                      |
+| What Autoware was found to need       | [PLAN.md](PLAN.md), "What is known to work" |
+| The messages between page and server  | `protocol/src/index.ts`                     |
+| What is said to Autoware              | `sim/bridge/bridge.py`                      |
+| How the pieces are wired              | `server/src/main.ts`                        |

@@ -8,21 +8,38 @@ export async function fetchRoadMap(): Promise<RoadMap> {
 }
 
 export const placeCar = (point: Point) => postClick("/api/car/position", point);
-export const sendCar = (point: Point) => postClick("/api/car/destination", point);
+export const setDestination = (point: Point) => postClick("/api/car/destination", point);
+export const addWaypoint = (point: Point) => postClick("/api/car/waypoints", point);
 
-async function postClick(path: string, point: Point): Promise<Pose> {
-  const response = await fetch(path, {
+export const go = () => command("POST", "/api/car/go");
+export const stop = () => command("POST", "/api/car/stop");
+export const clearRoute = () => command("DELETE", "/api/car/route");
+
+/** The lane pose a click at this point would use, or null away from any lane. */
+export async function fetchLanePose(point: Point, signal: AbortSignal): Promise<Pose | null> {
+  const response = await fetch(`/api/map/lane-pose?x=${point.x}&y=${point.y}`, { signal });
+  return response.ok ? response.json() : null;
+}
+
+async function postClick(path: string, point: Point): Promise<void> {
+  await request(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(point),
   });
-  const body = await response.json();
-  if (!response.ok) throw new Error((body as ErrorResponse).error);
-  return body;
+}
+
+async function command(method: string, path: string): Promise<void> {
+  await request(path, { method });
+}
+
+async function request(path: string, init: RequestInit) {
+  const response = await fetch(path, init);
+  if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
 }
 
 const RECONNECT_DELAY_MS = 1000;
-const DISCONNECTED: StreamMessage = { car: null, goal: null };
+const DISCONNECTED: StreamMessage = { car: null, plan: null };
 
 export function useStream(): StreamMessage {
   const [message, setMessage] = useState(DISCONNECTED);

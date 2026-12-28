@@ -366,3 +366,38 @@ main {
 .panel section + section {
   margin-top: 0.75rem;
 }
+
+.signals {
+  pointer-events: none;
+}
+
+.signal {
+  --lamp: #5b6677;
+}
+
+.signal.red {
+  --lamp: #ff3b30;
+}
+
+.signal.amber {
+  --lamp: #ffb300;
+}
+
+.signal.green {
+  --lamp: #34c759;
+}
+
+.signal polyline {
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.signal circle {
+  fill: var(--lamp);
+  stroke: var(--ground);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}

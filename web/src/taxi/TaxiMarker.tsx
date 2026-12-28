@@ -28,7 +28,11 @@ export function lightsOf(car: CarState): TaxiLights {
 const UNLIT: TaxiLights = { indicators: "none", hazardLights: false, braking: false };
 
 /** Drawn to scale, but never smaller than a readable size when zoomed out. */
-export function TaxiMarker({ lights = UNLIT, ...props }: MarkerProps & { lights?: TaxiLights }) {
+export function TaxiMarker({
+  lights = UNLIT,
+  forHire = true,
+  ...props
+}: MarkerProps & { lights?: TaxiLights; forHire?: boolean }) {
   const scale = Math.max(1, useMetresFor(MIN_LENGTH_PX) / LENGTH);
   const centre = (REAR + FRONT) / 2;
   const blinking = (side: "left" | "right") =>
@@ -62,7 +66,14 @@ export function TaxiMarker({ lights = UNLIT, ...props }: MarkerProps & { lights?
         ))}
         <rect className="glass" x={1.75} y={-0.68} width={0.75} height={1.36} rx={0.2} />
         <rect className="glass" x={-0.55} y={-0.68} width={0.55} height={1.36} rx={0.2} />
-        <rect className="roof-sign" x={0.75} y={-0.4} width={0.36} height={0.8} rx={0.1} />
+        <rect
+          className={forHire ? "roof-sign lit" : "roof-sign"}
+          x={0.75}
+          y={-0.4}
+          width={0.36}
+          height={0.8}
+          rx={0.1}
+        />
 
         {[-1, 1].map((side) => (
           <g key={side}>

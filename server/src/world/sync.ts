@@ -1,4 +1,4 @@
-import type { WorldObject } from "@steady-taxi/protocol";
+import type { SignalState, WorldObject } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import type { Bridge } from "../car/bridge.ts";
 
@@ -7,7 +7,7 @@ import type { Bridge } from "../car/bridge.ts";
  * for as long as the process lives.
  */
 export function keepCarInformed(
-  advance: () => WorldObject[],
+  advance: () => { objects: WorldObject[]; signals: SignalState[] },
   bridge: Bridge,
   carConnected: () => boolean,
   intervalMs: number,
@@ -15,10 +15,10 @@ export function keepCarInformed(
 ) {
   let failing = false;
   setInterval(async () => {
-    const objects = advance();
+    const { objects, signals } = advance();
     if (!carConnected()) return;
     try {
-      await bridge.syncObjects(objects);
+      await Promise.all([bridge.syncObjects(objects), bridge.showSignals(signals)]);
       failing = false;
     } catch (error) {
       if (!failing) log.warn({ err: error }, "could not tell the car about the world");

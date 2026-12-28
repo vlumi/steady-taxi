@@ -19,7 +19,9 @@ import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts"
 import { distance } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
+import type { TrafficLight } from "../map/trafficLights.ts";
 import { KERB_SET_BACK, type Footfall } from "../world/footfall.ts";
+import type { Signals } from "../world/signals.ts";
 import type { World } from "../world/world.ts";
 
 export type AppOptions = {
@@ -27,8 +29,10 @@ export type AppOptions = {
   shift: Shift;
   world: World;
   footfall: Footfall;
+  signals: Signals;
   lanelets: RoadLanelet[];
   crosswalks: Crosswalk[];
+  trafficLights: TrafficLight[];
   maxSnapDistance: number;
   webRoot?: string;
   logger?: FastifyBaseLogger | boolean;
@@ -52,8 +56,10 @@ export async function buildApp({
   shift,
   world,
   footfall,
+  signals,
   lanelets,
   crosswalks,
+  trafficLights,
   maxSnapDistance,
   webRoot,
   logger,
@@ -71,6 +77,11 @@ export async function buildApp({
   const roadMap: RoadMap = {
     lanelets: lanelets.map(outline),
     crossings: crosswalks.map(outline),
+    trafficLights: trafficLights.map(({ id, lamp, stopLine }) => ({
+      id,
+      lamp: flatten(lamp),
+      stopLine: stopLine.map(flatten),
+    })),
   };
 
   const laneletsById = new Map(lanelets.map((lanelet) => [lanelet.id, lanelet]));
@@ -160,6 +171,23 @@ export async function buildApp({
     },
   );
 
+  app.put<{ Body: { enabled: boolean } }>(
+    "/api/world/signals",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["enabled"],
+          properties: { enabled: { type: "boolean" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      signals.enabled = request.body.enabled;
+      reply.status(204);
+    },
+  );
+
   app.delete<{ Querystring: Partial<ClickRequest> }>(
     "/api/world/objects",
     async (request, reply) => {
@@ -183,6 +211,7 @@ export async function buildApp({
       shift: shift.snapshot,
       objects: world.objects,
       footfall: footfall.level,
+      signals: signals.at(Date.now()),
     } satisfies StreamMessage);
     for (const stream of streams) stream.send(message);
   };

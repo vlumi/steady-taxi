@@ -45,6 +45,7 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 ```
 sim/compose.yaml      one car: the planning simulator, headless, and its bridge
 sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
+sim/planning/         planning limits that let the taxi reach the map's speed limits
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
 protocol/             types shared by the server and the page
 server/               Node back end: reads the map, snaps clicks to lanes, drives the car

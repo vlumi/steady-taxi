@@ -28,6 +28,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./planning/common.param.yaml
+        target: /opt/autoware/autoware_planning_config/share/autoware_planning_config/config/scenario_planning/common/common.param.yaml
+        read_only: true
       - &cyclonedds
         type: bind
         source: ./cyclonedds.xml

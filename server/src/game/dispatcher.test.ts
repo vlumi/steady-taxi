@@ -22,7 +22,13 @@ const lane = (id: number, y: number): RoadLanelet => ({
   turn: "straight",
   junction: false,
 });
-const rules = { ...DEFAULT_RULES, boarding: 2, spawnEvery: [30, 30] as [number, number] };
+const rules = {
+  ...DEFAULT_RULES,
+  boarding: 2,
+  spawnEvery: [30, 30] as [number, number],
+  hurriedShare: 0,
+  kerbShare: 0,
+};
 
 const bridge = () =>
   ({

@@ -1,6 +1,7 @@
 import type { Point } from "@steady-taxi/protocol";
-import { distance, lengthOf, pointAlong } from "../map/geometry.ts";
+import { distance, lengthOf, pointAlong, poseAlong } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
+import { laneAt } from "../map/roadPosition.ts";
 
 const MIN_LANE_LENGTH = 30;
 /** Spots keep clear of a lane's ends, where junctions begin. */
@@ -34,4 +35,12 @@ export function randomSpotAwayFrom(
     if (distance(from, candidate) > distance(from, farthest)) farthest = candidate;
   }
   return farthest;
+}
+
+/** The way, in radians, the lane nearest a spot runs there. */
+export function laneHeadingAt(lanes: RoadLanelet[], spot: Point) {
+  const position = laneAt(lanes, spot);
+  const lane = lanes.find((candidate) => candidate.id === position?.laneId);
+  if (!lane || !position) throw new Error("no lane to take a heading from");
+  return poseAlong(lane.centerline, position.along).yaw;
 }

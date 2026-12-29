@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { RoadLanelet } from "../map/lanelet2.ts";
-import { kerbsideLanes, randomSpot, randomSpotAwayFrom } from "./spots.ts";
+import { kerbsideLanes, laneHeadingAt, randomSpot, randomSpotAwayFrom } from "./spots.ts";
 
 const lane = (
   id: number,
@@ -46,4 +46,18 @@ test("a spot away from another is retried until it is far enough", () => {
   const spot = randomSpotAwayFrom(lanes, { x: 25, y: 0 }, 500, random);
 
   expect(spot).toEqual({ x: 1025, y: 0 });
+});
+
+test("a spot's heading is the way its lane runs", () => {
+  const westward: RoadLanelet = {
+    ...lane(2, 0, 100),
+    centerline: [
+      { x: 100, y: 3, z: 0 },
+      { x: 0, y: 3, z: 0 },
+    ],
+  };
+  const lanes = [lane(1, 0, 100), westward];
+
+  expect(laneHeadingAt(lanes, { x: 40, y: 0 })).toBe(0);
+  expect(laneHeadingAt(lanes, { x: 40, y: 3 })).toBe(Math.PI);
 });

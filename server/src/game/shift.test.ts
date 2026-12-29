@@ -37,6 +37,8 @@ const rules: ShiftRules = {
   farePerMetre: 0,
   callOutPerMetre: 0,
   topTip: 0.5,
+  hurriedShare: 0,
+  kerbShare: 0,
 };
 
 const standingAt = (x: number, y: number): CarState => ({
@@ -90,6 +92,8 @@ test("a request carries its zones, its deadline and its fare", () => {
     requestedAt: 0,
     expiresAt: 100_000,
     fare: 5,
+    hurried: false,
+    dropoffHeading: null,
   });
 });
 
@@ -346,4 +350,32 @@ test("each level plays by its own rules", () => {
   shift.tick(1, elsewhere, 0);
 
   expect(shift.snapshot.rides[0]?.expiresAt).toBe(20_000);
+});
+
+test("a passenger in a hurry gives up sooner and pays more", () => {
+  const hurry = { ...rules, hurriedShare: 1, hurriedPatience: 0.6, hurriedFare: 1.5 };
+  const shift = new Shift(lanes, distance, everyLevel(hurry), () => 0);
+  shift.start(0);
+
+  shift.tick(1, elsewhere, 0);
+
+  expect(shift.snapshot.rides[0]).toMatchObject({ hurried: true, expiresAt: 60_000, fare: 7.5 });
+});
+
+test("a passenger who minds the side of the road is set down only by a taxi facing their way", () => {
+  const kerb = { ...rules, kerbShare: 1, kerbFare: 1.2 };
+  const shift = new Shift(lanes, distance, everyLevel(kerb), () => 0);
+  shift.start(0);
+  shift.tick(1, elsewhere, 0);
+  expect(shift.snapshot.rides[0]).toMatchObject({ dropoffHeading: 0, fare: 6 });
+  stand(shift, standingAt(25, 0), 10_000, 2);
+  shift.tick(1, drivingAt(60, 0), 15_000);
+
+  const facingWest = { ...standingAt(25, 0), pose: { x: 25, y: 0, z: 0, yaw: Math.PI } };
+  stand(shift, facingWest, 20_000, 5);
+  expect(shift.snapshot.delivered).toBe(0);
+  expect(shift.snapshot.lastEvent?.text).toBe("Passenger 1 wants the other side of the road");
+
+  stand(shift, standingAt(25, 0), 30_000, 2);
+  expect(shift.snapshot.delivered).toBe(1);
 });

@@ -1,6 +1,7 @@
 import type { CarState } from "@steady-taxi/protocol";
 import { expect, test } from "vitest";
 import { parked } from "../car/carStates.ts";
+import { distance } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { DEFAULT_RULES, Shift, type ShiftRules } from "./shift.ts";
 
@@ -25,12 +26,15 @@ const rules: ShiftRules = {
   ...DEFAULT_RULES,
   zoneRadius: 10,
   patience: 100,
+  approachSpeed: Infinity,
+  queueing: 0,
   boarding: 2,
   maxWaiting: 2,
   spawnEvery: [30, 30],
   minRideDistance: 0,
   baseFare: 5,
   farePerMetre: 0,
+  callOutPerMetre: 0,
   topTip: 0.5,
 };
 
@@ -42,7 +46,7 @@ const drivingAt = (x: number, y: number): CarState => ({ ...standingAt(x, y), sp
 const elsewhere = drivingAt(900, 900);
 
 function startedShift() {
-  const shift = new Shift(lanes, rules, () => 0);
+  const shift = new Shift(lanes, distance, rules, () => 0);
   shift.start(0);
   shift.tick(1, elsewhere, 0);
   return shift;
@@ -54,7 +58,7 @@ function stand(shift: Shift, car: CarState, from: number, seconds: number, taxi 
 }
 
 test("nothing happens before the shift starts", () => {
-  const shift = new Shift(lanes, rules, () => 0);
+  const shift = new Shift(lanes, distance, rules, () => 0);
 
   shift.tick(1, elsewhere, 0);
 
@@ -86,6 +90,66 @@ test("a request carries its zones, its deadline and its fare", () => {
     expiresAt: 100_000,
     fare: 5,
   });
+});
+
+test("a passenger waits longer and pays more the further the nearest taxi has to come", () => {
+  const shift = new Shift(
+    lanes,
+    distance,
+    { ...rules, approachSpeed: 5, callOutPerMetre: 0.01 },
+    () => 0,
+  );
+  shift.start(0);
+  shift.tick(1, standingAt(825, 0), 0);
+  shift.tick(2, standingAt(425, 0), 0);
+  shift.tick(1, standingAt(825, 0), 30_000);
+
+  const [first, second] = shift.snapshot.rides;
+
+  expect(first).toMatchObject({ expiresAt: 100_000 + 160_000, fare: 5 + 8 });
+  expect(second).toMatchObject({ expiresAt: 30_000 + 100_000 + 80_000, fare: 5 + 4 });
+});
+
+test("a taxi with a passenger aboard is reckoned to set them down first", () => {
+  const draws = [0, 0, 0.5, 0, 0];
+  let next = 0;
+  const shift = new Shift(
+    lanes,
+    distance,
+    { ...rules, approachSpeed: 5, minRideDistance: 400 },
+    () => draws[next++ % draws.length]!,
+  );
+  shift.start(0);
+  stand(shift, standingAt(25, 0), 0, 2);
+
+  shift.tick(1, standingAt(25, 0), 30_000);
+
+  expect(shift.snapshot.rides[1]).toMatchObject({ expiresAt: 30_000 + 100_000 + 200_000 });
+});
+
+test("a taxi with no way to the pickup is reckoned to come in a straight line", () => {
+  const shift = new Shift(
+    lanes,
+    () => Infinity,
+    { ...rules, approachSpeed: 5 },
+    () => 0,
+  );
+  shift.start(0);
+
+  shift.tick(1, standingAt(425, 0), 0);
+
+  expect(shift.snapshot.rides[0]).toMatchObject({ expiresAt: 100_000 + 80_000 });
+});
+
+test("passengers already waiting make the next one more patient", () => {
+  const shift = new Shift(lanes, distance, { ...rules, queueing: 40 }, () => 0);
+  shift.start(0);
+  shift.tick(1, elsewhere, 0);
+  shift.tick(2, elsewhere, 0);
+
+  shift.tick(1, elsewhere, 30_000);
+
+  expect(shift.snapshot.rides[1]).toMatchObject({ expiresAt: 30_000 + 100_000 + 20_000 });
 });
 
 test("standing in the pickup zone for the boarding time takes the passenger aboard", () => {
@@ -153,7 +217,7 @@ test("a full taxi stopping at another pickup is told why nobody boards", () => {
   const draws = [0, 0, 0.5, 0, 0];
   let next = 0;
   const random = () => draws[next++ % draws.length]!;
-  const shift = new Shift(far, { ...rules, minRideDistance: 400 }, random);
+  const shift = new Shift(far, distance, { ...rules, minRideDistance: 400 }, random);
   shift.start(0);
   shift.tick(1, elsewhere, 0);
   shift.tick(1, elsewhere, 30_000);

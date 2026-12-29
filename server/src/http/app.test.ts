@@ -8,6 +8,7 @@ import type { Bridge } from "../car/bridge.ts";
 import { Fleet } from "../car/fleet.ts";
 import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
+import { distance } from "../map/geometry.ts";
 import { laneGraphOf } from "../map/graph.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { Footfall } from "../world/footfall.ts";
@@ -66,7 +67,7 @@ async function appWith(state: CarState | null) {
   } satisfies Bridge;
   const fleet = new Fleet([bridge], idSource());
   fleet.car(1).state = state;
-  const shift = new Shift([road]);
+  const shift = new Shift([road], distance);
   const world = new World();
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);

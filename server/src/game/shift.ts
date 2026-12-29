@@ -1,12 +1,17 @@
 import type { CarState, Point, Pose, Ride, ShiftState } from "@steady-taxi/protocol";
+import type { RoadPosition } from "../map/drivingDistance.ts";
 import { distance, projectOntoSegment } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { randomSpot, randomSpotAwayFrom } from "./spots.ts";
 
 export type ShiftRules = {
   zoneRadius: number;
-  /** Seconds a passenger waits before giving up. */
+  /** Seconds a passenger waits beyond the time a taxi needs to reach them. */
   patience: number;
+  /** Metres per second a taxi is reckoned to average on its way to a pickup, stops included. */
+  approachSpeed: number;
+  /** Seconds of patience added for every passenger already waiting per taxi. */
+  queueing: number;
   /** Seconds the taxi must stand in a zone for a passenger to get in or out. */
   boarding: number;
   maxWaiting: number;
@@ -15,19 +20,24 @@ export type ShiftRules = {
   minRideDistance: number;
   baseFare: number;
   farePerMetre: number;
+  /** Added to the fare for every metre the nearest taxi has to come. */
+  callOutPerMetre: number;
   /** Share of the fare added as a tip for a pickup with all the patience left. */
   topTip: number;
 };
 
 export const DEFAULT_RULES: ShiftRules = {
   zoneRadius: 12,
-  patience: 150,
+  patience: 45,
+  approachSpeed: 4,
+  queueing: 45,
   boarding: 4,
   maxWaiting: 3,
   spawnEvery: [15, 40],
   minRideDistance: 120,
   baseFare: 3,
   farePerMetre: 0.012,
+  callOutPerMetre: 0.004,
   topTip: 0.3,
 };
 
@@ -37,6 +47,9 @@ const DOORS_LINGER_MS = 1500;
 
 /** How far Autoware's sample vehicle reaches behind and ahead of its pose, which is at the rear axle. */
 const BODY = { rear: -1.1, front: 3.79 };
+
+/** Metres of driving from one place to another; Infinity when there is no way. */
+export type DrivingDistance = (from: RoadPosition, to: RoadPosition) => number;
 
 /** What the shift remembers about one taxi between ticks. */
 type Standing = { since: number | null; doorsOpenUntil: number; turnedAway: boolean };
@@ -50,15 +63,23 @@ export class Shift {
   private nextId = 1;
   private nextRequestAt = 0;
   private standing = new Map<number, Standing>();
+  private poses = new Map<number, Pose>();
   private tips = new Map<number, number>();
 
   private readonly lanes: RoadLanelet[];
+  private readonly drivingDistance: DrivingDistance;
   private readonly rules: ShiftRules;
   private readonly random: () => number;
 
   /** Passengers wait and get out beside the given lanes. */
-  constructor(lanes: RoadLanelet[], rules = DEFAULT_RULES, random: () => number = Math.random) {
+  constructor(
+    lanes: RoadLanelet[],
+    drivingDistance: DrivingDistance,
+    rules = DEFAULT_RULES,
+    random: () => number = Math.random,
+  ) {
     this.lanes = lanes;
+    this.drivingDistance = drivingDistance;
     this.rules = rules;
     this.random = random;
     this.state = this.idle();
@@ -72,6 +93,7 @@ export class Shift {
     this.state = { ...this.idle(), running: true };
     this.nextRequestAt = now;
     this.standing.clear();
+    this.poses.clear();
     this.tips.clear();
   }
 
@@ -83,6 +105,8 @@ export class Shift {
   /** Advances the shift to one taxi's latest state. */
   tick(taxi: number, car: CarState, now: number) {
     if (!this.state.running) return;
+    if (car.pose) this.poses.set(taxi, car.pose);
+    else this.poses.delete(taxi);
     this.expire(now);
     this.request(now);
 
@@ -188,6 +212,12 @@ export class Shift {
 
     const pickup = randomSpot(this.lanes, this.random);
     const dropoff = randomSpotAwayFrom(this.lanes, pickup, this.rules.minRideDistance, this.random);
+    const approach = this.approachTo(pickup);
+    const taxis = Math.max(1, this.poses.size);
+    const patience =
+      this.rules.patience +
+      approach / this.rules.approachSpeed +
+      (waiting / taxis) * this.rules.queueing;
     const ride: Ride = {
       id: this.nextId++,
       pickup,
@@ -195,13 +225,33 @@ export class Shift {
       status: "waiting",
       taxi: null,
       requestedAt: now,
-      expiresAt: now + this.rules.patience * 1000,
-      fare: this.rules.baseFare + this.rules.farePerMetre * distance(pickup, dropoff),
+      expiresAt: now + patience * 1000,
+      fare:
+        this.rules.baseFare +
+        this.rules.farePerMetre * distance(pickup, dropoff) +
+        this.rules.callOutPerMetre * approach,
     };
     this.update({ rides: [...this.state.rides, ride] });
 
     const [soonest, latest] = this.rules.spawnEvery;
     this.nextRequestAt = now + (soonest + this.random() * (latest - soonest)) * 1000;
+  }
+
+  /** Metres the nearest taxi has to drive to a pickup, setting its passenger down on the way. */
+  private approachTo(pickup: Point) {
+    const ways = [...this.poses].map(([taxi, pose]) => {
+      const aboard = this.state.rides.find((ride) => ride.taxi === taxi);
+      return aboard
+        ? this.wayBetween(pose, aboard.dropoff) + this.wayBetween(aboard.dropoff, pickup)
+        : this.wayBetween(pose, pickup);
+    });
+    return ways.length > 0 ? Math.min(...ways) : 0;
+  }
+
+  /** The driving distance, or the straight line from a place the lanes do not lead on from. */
+  private wayBetween(from: RoadPosition, to: RoadPosition) {
+    const driven = this.drivingDistance(from, to);
+    return Number.isFinite(driven) ? driven : distance(from, to);
   }
 
   private update(changes: Partial<ShiftState>) {

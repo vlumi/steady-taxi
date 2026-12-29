@@ -19,6 +19,8 @@ This starts the car, waits until its Autoware stack answers, builds the page and
 
 `TAXIS=2 npm start` runs two taxis (and `TAXIS=2 npm stop` stops them). Each is a simulator of its own, about 2 GB of memory and one to two processor cores; they see one another, and the panel chooses which one the tools act on.
 
+`TIME_SCALE=2 npm start` runs everything twice as fast: the cars, the traffic, the lights and the shift. Each car then needs four to five processor cores instead of one to two. Start and stop with the same value.
+
 The panel says what a click on the map will do, and a faint marker under the pointer shows the exact lane and direction it would use:
 
 - **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
@@ -53,6 +55,7 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 | `PORT`, `HOST`       | `3000`, `127.0.0.1`                        | Where the web app listens                                  |
 | `MAP_PATH`           | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app            |
 | `TAXIS`              | `1`                                        | How many taxis to start and serve                          |
+| `TIME_SCALE`         | `1`                                        | How many times faster than real time everything runs       |
 | `SPEED_LIMIT_FACTOR` | `1.67`                                     | What the map's speed limits are multiplied by              |
 | `SPEED_LIMIT_FLOOR`  | `30`                                       | The lowest speed limit, in km/h, any lane is left with     |
 | `BRIDGE_URLS`        | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere |
@@ -68,6 +71,7 @@ sim/up.sh             starts one car per taxi
 sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
 sim/car/              changes to Autoware's planning parameters, applied when the car starts
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
+sim/clock/            the clock the car runs on when time is sped up
 protocol/             types shared by the server and the page
 server/               Node back end: reads the map, drives the car, runs the shift and the world around the taxi
 web/                  React page: draws the map, the taxi and its route

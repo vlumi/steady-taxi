@@ -102,8 +102,10 @@ The **bridge** exists because Autoware speaks ROS 2, which does not travel well 
 
 Two things are adjusted when a car starts, without changing the image:
 
-- **Planning parameters** (`sim/car/tuning.yaml`): the speed cap is lifted so the lanes' own limits apply, acceleration is livelier, and the tolerance for "arrived" is wider.
-- **The map file**: the car loads a generated copy of the map with extra zebra crossings in it (see [The map](#the-map)).
+- **Planning parameters** (`sim/car/tuning.yaml`): the speed cap is lifted so the lanes' own limits apply, acceleration and cornering are livelier, and the tolerance for "arrived" is wider.
+- **The map file**: the car loads a generated copy of the map with higher speed limits and extra zebra crossings in it (see [The map](#the-map)).
+
+Time can also be sped up. With `TIME_SCALE` above 1, a third small container publishes a clock that runs that many times faster, and Autoware and the bridge take their time from it instead of from the machine. The server keeps a clock of its own at the same rate for the traffic, the lights and the shift, and tells the page the rate so that it can show durations in real seconds.
 
 ## What happens when you click
 

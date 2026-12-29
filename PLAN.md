@@ -17,34 +17,33 @@ Over-build first, then try everything and drop what does not work.
 7. **Traffic.** _Done._ Other cars following lanes at a chosen density, leaving at the map's edges and entering at others, fed to Autoware as perceived objects.
 8. **A small fleet.** _Done._ Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
 9. **Record and replay.** _Done._ Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
-10. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+10. **Quick enough to play.** _Done._ Patience and fares that follow the drive to the pickup, shorter light cycles that favour the taxis, speed limits raised to 50 km/h with brisker acceleration and cornering, and `TIME_SCALE` to run everything faster than real time.
+11. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
 ## Next
 
-In rough order. The first is what everything else waits on.
+In rough order.
 
-1. **Make it quick.** Playing a shift is a slog: the taxi accelerates and drives slowly, a few red lights eat a ride's whole patience, and passengers are hard or impossible to reach in time. Things to try, cheapest first:
-   - Patience and fares that depend on how far away the pickup is, so that every ride can be reached.
-   - Shorter light cycles, and lights that favour the taxi's approach.
-   - Higher speed limits than the map's, and brisker acceleration and braking, as far as the planner drives well with them.
-   - Running the simulation faster than real time. Not attempted; whether the planning simulator can run on a scaled clock is the first thing to find out.
-2. **A believable world.**
+1. **A believable world.**
    - Pedestrians wait for the lights at junctions that have them. With a crossing at every junction they now walk out on red everywhere.
    - Traffic cars give way to each other at junctions without lights instead of passing through one another.
    - A setting for the added crossings: all, only at junctions without lights, or none.
-3. **A shift that is a game.**
+2. **A shift that is a game.**
    - No placing a taxi during a shift: moving one with a passenger aboard is a free teleport.
    - A shift of fixed length with a final score, and levels that set patience, request rate, traffic and pedestrians together.
    - A dispatcher: taxis nobody is commanding take the nearest waiting ride by themselves.
    - Ride variety: hurried passengers who pay more and give up sooner, and ones who want a particular side of the road.
-4. **A real place** (step 10 above), and what a wider range of maps needs:
+3. **A real place** (step 11 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
-5. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out. Only worth doing once driving is quick.
-6. **Polish.**
-   - The arrival estimate runs 15–20% short.
+4. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
+5. **Polish.**
+   - The arrival estimate runs 15–20% short, and still reckons with the turn speeds from before the tuning.
+   - A taxi that Autoware has stopped in an emergency stays where it is with its route set and nothing on the page says why. It happens when the machine is too busy for Autoware's watchdogs; the server could notice and set it off again.
+   - Whether `TIME_SCALE=2` should be the default, once it has been played with on more than one machine.
+   - The taxi still takes junction turns at 11 to 14 km/h and comes to a full stop at the map's stop line.
    - Only the kerb-side doors should open.
    - Refusals show the planner's raw text.
    - The route highlight colours whole lanes past the goal.
@@ -64,7 +63,7 @@ Not planned yet; written down so that nearer work does not close the door on the
   - Unknown: two Autowares meeting at a narrow spot or a junction without lights may both wait for ever. Only one taxi queueing behind another has been seen.
 - **A race track instead of the city.** Companies race to finish a number of laps first. Every car runs the same careful driver, so an untouched race is a procession; the game would be in each company's planner tuning (already patched per car at start), a track with several lanes so that lane changes give overtaking, and when to stop for charging. A single loop without junctions is also the easiest map to draw by hand.
 
-What this asks of nearer work: a faster simulation clock would have to be one setting for the whole city, so fixes that do not need it come first; roads with several lanes and right-hand traffic gain value; and a taxi's owner is cheap to carry in the data from early on.
+What this asks of nearer work: `TIME_SCALE` has to be one setting for the whole city, handed to every company with the map; roads with several lanes and right-hand traffic gain value; and a taxi's owner is cheap to carry in the data from early on.
 
 ## What is known to work (2026-12-28, Apple silicon Mac, Docker Desktop)
 
@@ -90,6 +89,16 @@ What this asks of nearer work: a faster simulation clock would have to be one se
 - Each taxi is a compose project of its own, so its DDS traffic stays inside its own network namespace and the ROS domain ids need not differ. Two cars were ready 32 s after starting them one after the other. The taxis know of one another only because the server feeds each the others as perceived cars.
 - Traffic is simulated on the server, not by Autoware: cars follow the lane graph and are fed to the simulator as moving dummy objects, the same way as pedestrians. The taxi follows them, and yields to them at junctions with the planning factor `intersection`. Fourteen cars updated five times a second add little load. The cars keep clear of what is in their own lane and obey the lights, but do not yet give way to each other where lanes cross without lights, so two can pass through one another there.
 - One car uses about 2 GB of memory and 1 to 1.8 cores, idle or driving. The bridge adds 75 MB.
+
+Found on 2026-12-29:
+
+- Speed limits come from the map file's `speed_limit` tags, so the generated copy the cars load can raise them: multiplied by 1.67 and floored at 30 km/h, the sample map's 30 km/h lanes become 50 and its 5 to 10 km/h lanes 30. The server reads its lanes from the same raised file.
+- What held the taxi to a crawl in junctions was the velocity smoother: 1 m/s² of sideways acceleration and 11.5 degrees of steering a second. At 2.5 m/s² and 30 degrees it turns at 11 to 14 km/h instead of 6 to 8 and stays within 0.5 m of the lane's centreline. The trajectory follower allows at most 3 m/s² of acceleration and 2 m/s³ of jerk, whatever the planner asks; changing that would mean patching the control parameters too.
+- With all of that, a 484 m trip on open road went from 79 s to 57 s, and a 316 m trip through three lights, slow lanes and a stop line from 84 s to 60 to 65 s.
+- The planning simulator runs faster than real time. `use_sim_time:=true` is a launch argument, but the image has nothing that publishes `/clock` for the planning simulator; a 20-line rclpy publisher in a container sharing the car's network does. At twice the rate the same trips take half the time with the same lane keeping, and at three times a third. The bridge must use the same clock (`--ros-args -p use_sim_time:=true`): stamped with real time, its traffic light messages count as stale and the taxi waits at every light for ever.
+- One car uses about 1.7 cores at real time, 4.5 to 5 at twice the rate and 6.3 at three times.
+- The lights no longer cost a taxi much: asked for 150 m ahead, with 4 s of least green for the other street, every light on a three-light trip was green on arrival. The old fixed cycle happened to cost nothing on that trip either, so the gain is not measured, only seen.
+- When the machine is overloaded by other work, Autoware's watchdogs time out (`/planning/trajectory topic is timeout`, `system_emergency heartbeat is timeout`), the MRM handler makes an emergency stop, and the taxi can stay stopped with its route set until it is placed again.
 
 ## Constraints
 

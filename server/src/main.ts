@@ -2,6 +2,7 @@ import { pino } from "pino";
 import { connectBridge, followState } from "./car/bridge.ts";
 import { Fleet } from "./car/fleet.ts";
 import { gameClock } from "./clock.ts";
+import { Rescuer } from "./car/rescuer.ts";
 import { loadConfig, RESTART_EXIT_CODE } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
 import { shiftBeginner } from "./game/beginShift.ts";
@@ -67,6 +68,7 @@ const dispatcher = new Dispatcher(
   (from, to) => drivingDistance(laneGraph, from, to),
   log,
 );
+const rescuer = new Rescuer(fleet, lanelets, log);
 const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);
 const signals = new Signals(trafficLights);
@@ -163,6 +165,7 @@ const advanceWorld = () => {
   round.tick(now);
   keepLiveSettings();
   dispatcher.tick(now);
+  rescuer.tick(now);
   world.tick(now);
   traffic.tick(now, shown, world.objects, fleet.positions);
   return { objects: [...world.objects, ...traffic.objects], signals: shown };

@@ -62,7 +62,12 @@ export class Dispatcher {
         if (goal && !this.ordered.has(id)) this.send(id, goal, now);
       }
       const free =
-        running && this.driven.has(id) && !boarding.includes(id) && car.state && isFree(car.state);
+        running &&
+        this.driven.has(id) &&
+        !boarding.includes(id) &&
+        !car.beingPutBack &&
+        car.state &&
+        isFree(car.state);
       if (!free) {
         this.freeSince.delete(id);
         continue;

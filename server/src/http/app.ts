@@ -18,6 +18,7 @@ import { NotReadyError, type Car } from "../car/car.ts";
 import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { GameClock } from "../clock.ts";
+import type { Dispatcher } from "../game/dispatcher.ts";
 import { LEVELS } from "../game/levels.ts";
 import type { Shift } from "../game/shift.ts";
 import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
@@ -36,6 +37,7 @@ export type AppOptions = {
   clock: GameClock;
   fleet: Fleet;
   shift: Shift;
+  dispatcher: Dispatcher;
   world: World;
   footfall: Footfall;
   signals: Signals;
@@ -69,6 +71,7 @@ export async function buildApp({
   clock,
   fleet,
   shift,
+  dispatcher,
   world,
   footfall,
   signals,
@@ -174,6 +177,25 @@ export async function buildApp({
         reply.status(204);
       },
     });
+  app.put<TaxiParams & { Body: { enabled: boolean } }>(
+    "/api/taxis/:id/dispatcher",
+    {
+      schema: {
+        params: taxiParams,
+        body: {
+          type: "object",
+          required: ["enabled"],
+          properties: { enabled: { type: "boolean" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      fleet.car(request.params.id);
+      dispatcher.setDriving(request.params.id, request.body.enabled);
+      request.log.info({ taxi: request.params.id, ...request.body }, "dispatcher");
+      reply.status(204);
+    },
+  );
   onTaxiCommand("POST", "go", (car) => car.go());
   onTaxiCommand("POST", "stop", (car) => car.stop());
   onTaxiCommand("DELETE", "route", (car) => car.clearRoute());
@@ -305,6 +327,7 @@ export async function buildApp({
         car: car.state,
         plan: car.plan,
         eta: car.state && estimateArrival(car.state, laneletsById),
+        dispatched: dispatcher.drives(id),
       })),
       shift: shift.snapshot,
       objects: [...world.objects, ...traffic.objects],

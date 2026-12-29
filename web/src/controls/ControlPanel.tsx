@@ -1,5 +1,5 @@
 import type { FootfallLevel, Taxi, TrafficLevel } from "@steady-taxi/protocol";
-import { clearObjects } from "../api.ts";
+import { clearObjects, setDispatched } from "../api.ts";
 import { WorldSettings } from "../world/WorldSettings.tsx";
 import type { ReactNode } from "react";
 import { ChoiceRow } from "./ChoiceRow.tsx";
@@ -69,6 +69,15 @@ export function ControlPanel({
             </button>
           )}
           <JourneyButtons taxi={taxi.id} car={car} run={run} />
+          <ChoiceRow
+            title="During a shift, driven by"
+            options={[
+              { value: false, label: "You" },
+              { value: true, label: "The dispatcher" },
+            ]}
+            chosen={taxi.dispatched}
+            onChoose={(enabled) => run(() => setDispatched(taxi.id, enabled))}
+          />
           <StatusList car={car} eta={taxi.eta} timeScale={timeScale} />
           <details>
             <summary>Around the taxi</summary>

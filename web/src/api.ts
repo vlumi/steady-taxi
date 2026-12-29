@@ -36,6 +36,8 @@ export const clearObjects = () => command("DELETE", "/api/world/objects");
 
 export const go = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
 export const stop = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
+export const setDispatched = (taxi: number, enabled: boolean) =>
+  putSetting(`/api/taxis/${taxi}/dispatcher`, { enabled });
 export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);
 export const startShift = (level: ShiftLevel) =>
   request("/api/shift", {

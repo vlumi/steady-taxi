@@ -2,11 +2,13 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CarState } from "@steady-taxi/protocol";
+import { pino } from "pino";
 import { expect, test, vi } from "vitest";
 import { gameClock } from "../clock.ts";
 import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Fleet } from "../car/fleet.ts";
+import { Dispatcher } from "../game/dispatcher.ts";
 import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
@@ -79,6 +81,13 @@ async function appWith(state: CarState | null) {
   const fleet = new Fleet([bridge], idSource());
   fleet.car(1).state = state;
   const shift = new Shift([road], distance);
+  const dispatcher = new Dispatcher(
+    fleet,
+    shift,
+    () => undefined,
+    distance,
+    pino({ level: "silent" }),
+  );
   const world = new World();
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);
@@ -87,6 +96,7 @@ async function appWith(state: CarState | null) {
     clock: gameClock(1),
     fleet,
     shift,
+    dispatcher,
     world,
     footfall,
     signals,
@@ -98,7 +108,7 @@ async function appWith(state: CarState | null) {
     recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
     maxSnapDistance: 5,
   });
-  return { app, bridge, shift, world, footfall, signals, traffic };
+  return { app, bridge, shift, dispatcher, world, footfall, signals, traffic };
 }
 
 test("serves stop lines with where their signs stand", async () => {
@@ -397,4 +407,16 @@ test("an unknown level is refused", async () => {
   });
 
   expect(response.statusCode).toBe(400);
+});
+
+test("a taxi is handed to the dispatcher and taken back over HTTP", async () => {
+  const { app, dispatcher } = await appWith(parked);
+  const put = (enabled: boolean, taxi = 1) =>
+    app.inject({ method: "PUT", url: `/api/taxis/${taxi}/dispatcher`, payload: { enabled } });
+
+  expect((await put(true)).statusCode).toBe(204);
+  expect(dispatcher.drives(1)).toBe(true);
+  await put(false);
+  expect(dispatcher.drives(1)).toBe(false);
+  expect((await put(true, 9)).statusCode).toBe(404);
 });

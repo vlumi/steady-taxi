@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CarState } from "@steady-taxi/protocol";
 import { expect, test, vi } from "vitest";
+import { gameClock } from "../clock.ts";
 import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Fleet } from "../car/fleet.ts";
@@ -73,6 +74,7 @@ async function appWith(state: CarState | null) {
   const signals = new Signals([]);
   const traffic = new Traffic(laneGraphOf([road]), [], idSource());
   const { app } = await buildApp({
+    clock: gameClock(1),
     fleet,
     shift,
     world,

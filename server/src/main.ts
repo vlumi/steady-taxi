@@ -1,6 +1,7 @@
 import { pino } from "pino";
 import { connectBridge, followState } from "./car/bridge.ts";
 import { Fleet } from "./car/fleet.ts";
+import { gameClock } from "./clock.ts";
 import { loadConfig } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
 import { Shift } from "./game/shift.ts";
@@ -25,6 +26,7 @@ log.info(
   {
     mapPath: config.mapPath,
     speedLimits: config.speedLimits,
+    timeScale: config.timeScale,
     lanelets: lanelets.length,
     crosswalks: crosswalks.length,
     trafficLights: trafficLights.length,
@@ -32,6 +34,7 @@ log.info(
   "map loaded",
 );
 
+const clock = gameClock(config.timeScale);
 const nextId = idSource();
 const fleet = new Fleet(config.bridgeUrls.map(connectBridge), nextId);
 const laneGraph = laneGraphOf(lanelets);
@@ -44,6 +47,7 @@ const footfall = new Footfall(world, crosswalks);
 const signals = new Signals(trafficLights);
 const lightsAhead = lightsAheadOn(laneGraph, trafficLights);
 const { app, broadcast } = await buildApp({
+  clock,
   fleet,
   shift,
   world,
@@ -65,7 +69,7 @@ fleet.taxis.forEach(({ id, car }, i) => {
     if (!state) log.warn({ taxi: id }, "bridge disconnected");
     car.state = state;
     if (state) {
-      shift.tick(id, state, Date.now());
+      shift.tick(id, state, clock.now());
       keepDoors();
     }
     broadcast();
@@ -73,7 +77,7 @@ fleet.taxis.forEach(({ id, car }, i) => {
 });
 
 const advanceWorld = () => {
-  const now = Date.now();
+  const now = clock.now();
   const wanted = fleet.taxis.flatMap(({ car }) => (car.state ? lightsAhead(car.state) : []));
   const shown = signals.advance(now, wanted);
   footfall.tick(now);

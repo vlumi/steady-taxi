@@ -23,7 +23,7 @@ export function LivePage() {
   const [selected, setSelected] = useState(1);
   const view = useViewSwitches();
   const message = useStream();
-  const { taxis, shift, objects, footfall, signals, traffic, recording } = message;
+  const { clock, taxis, shift, objects, footfall, signals, traffic, recording } = message;
   const taxi = taxis.find((other) => other.id === selected) ?? taxis[0] ?? null;
   const car = taxi?.car ?? null;
   const plan = taxi?.plan ?? null;
@@ -63,6 +63,7 @@ export function LivePage() {
         <Scene
           roadMap={roadMap}
           message={message}
+          now={clock.now}
           selected={taxi?.id ?? selected}
           night={view.night}
           following={view.following}
@@ -76,6 +77,7 @@ export function LivePage() {
       <ControlPanel
         fleet={taxis.map((other) => other.id)}
         taxi={taxi}
+        timeScale={clock.scale}
         onPickTaxi={setSelected}
         obstacles={objects.filter((object) => object.placed).length}
         footfall={footfall}
@@ -88,7 +90,7 @@ export function LivePage() {
       >
         <RecordingLinks recording={recording} />
       </ControlPanel>
-      {car && <ShiftPanel shift={shift} run={run} />}
+      {car && <ShiftPanel shift={shift} run={run} now={clock.now} timeScale={clock.scale} />}
       <ViewControls
         toggles={[
           ...view.toggles(placed),

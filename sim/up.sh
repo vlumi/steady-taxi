@@ -4,6 +4,7 @@
 #
 #   TAXIS=2 sim/up.sh        start two cars
 #   TAXIS=2 sim/up.sh down   stop them
+#   TIME_SCALE=2 sim/up.sh   start a car whose simulation runs twice as fast
 set -eu
 cd "$(dirname "$0")"
 
@@ -17,6 +18,11 @@ if [ "${1:-up}" != down ]; then
     ./fetch-map.sh
   fi
   node ../server/src/map/writeCarMap.ts generated/lanelet2_map.osm
+fi
+
+# Stopping always names the clock, whether or not the cars were started with one.
+if [ "${1:-up}" = down ] || [ "${TIME_SCALE:-1}" != 1 ]; then
+  export COMPOSE_PROFILES=clock USE_SIM_TIME=true
 fi
 
 taxi=1

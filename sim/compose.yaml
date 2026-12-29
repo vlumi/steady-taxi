@@ -9,6 +9,9 @@
 # The car loads the map's lanes from generated/lanelet2_map.osm, which sim/up.sh writes:
 # the map's own file with zebra crossings added at its junctions.
 #
+# With TIME_SCALE above 1, sim/up.sh also starts the clock service and has the car and the
+# bridge take their time from it, so that the simulation runs that many times faster.
+#
 # sim/up.sh starts one of these per taxi.
 x-autoware: &autoware
   image: ghcr.io/autowarefoundation/autoware:universe-jazzy
@@ -65,6 +68,7 @@ services:
       - vehicle_model:=sample_vehicle
       - sensor_model:=sample_sensor_kit
       - rviz:=false
+      - use_sim_time:=${USE_SIM_TIME:-false}
 
   bridge:
     <<: *autoware
@@ -75,10 +79,31 @@ services:
         source: ./bridge
         target: /bridge
         read_only: true
-    command: [python3, /bridge/bridge.py]
+    command:
+      - python3
+      - /bridge/bridge.py
+      - --ros-args
+      - -p
+      - use_sim_time:=${USE_SIM_TIME:-false}
     healthcheck:
       test: [CMD, curl, -fsS, http://localhost:8765/health]
       interval: 3s
       timeout: 2s
       retries: 100
       start_period: 120s
+
+  clock:
+    <<: *autoware
+    profiles: [clock]
+    network_mode: service:car
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - CYCLONEDDS_URI=file:///home/aw/cyclonedds.xml
+      - CLOCK_SCALE=${TIME_SCALE:-1}
+    volumes:
+      - *cyclonedds
+      - type: bind
+        source: ./clock
+        target: /clock
+        read_only: true
+    command: [python3, /clock/clock.py]

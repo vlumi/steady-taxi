@@ -5,12 +5,21 @@ import { patienceLeft, patienceLevel } from "./patience.ts";
 
 const ANNOUNCE_FOR_MS = 5000;
 
-/** Without `run` the panel only shows the shift, as when replaying one. */
-type Props = { shift: ShiftState; run?: (action: () => Promise<void>) => void; now?: number };
+type Props = {
+  shift: ShiftState;
+  /** Without `run` the panel only shows the shift, as when replaying one. */
+  run?: (action: () => Promise<void>) => void;
+  /** The moment shown, on the clock the shift's times are on. */
+  now: number;
+  /** How many times faster than the viewer's clock that clock runs; one when replaying. */
+  timeScale?: number;
+};
 
-export function ShiftPanel({ shift, run, now = Date.now() }: Props) {
+export function ShiftPanel({ shift, run, now, timeScale = 1 }: Props) {
   const news =
-    shift.lastEvent && now - shift.lastEvent.at < ANNOUNCE_FOR_MS ? shift.lastEvent.text : null;
+    shift.lastEvent && now - shift.lastEvent.at < ANNOUNCE_FOR_MS * timeScale
+      ? shift.lastEvent.text
+      : null;
 
   return (
     <aside className="panel shift">
@@ -27,7 +36,7 @@ export function ShiftPanel({ shift, run, now = Date.now() }: Props) {
         <>
           <ul className="rides-list">
             {shift.rides.map((ride) => (
-              <RideRow key={ride.id} ride={ride} now={now} />
+              <RideRow key={ride.id} ride={ride} now={now} timeScale={timeScale} />
             ))}
           </ul>
           {run && (
@@ -56,7 +65,7 @@ export function ShiftPanel({ shift, run, now = Date.now() }: Props) {
   );
 }
 
-function RideRow({ ride, now }: { ride: Ride; now: number }) {
+function RideRow({ ride, now, timeScale }: { ride: Ride; now: number; timeScale: number }) {
   if (ride.status === "riding") {
     return (
       <li className="aboard">
@@ -71,7 +80,7 @@ function RideRow({ ride, now }: { ride: Ride; now: number }) {
   return (
     <li className={patienceLevel(share)}>
       <span>
-        Passenger {ride.id}, {formatDuration((ride.expiresAt - now) / 1000)} left
+        Passenger {ride.id}, {formatDuration((ride.expiresAt - now) / 1000 / timeScale)} left
       </span>
       <span>{ride.fare.toFixed(2)}</span>
       <meter min={0} max={1} value={share} aria-label={`Patience of passenger ${ride.id}`} />

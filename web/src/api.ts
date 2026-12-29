@@ -90,6 +90,7 @@ const NO_SHIFT: ShiftState = {
   lastEvent: null,
 };
 const DISCONNECTED: StreamMessage = {
+  clock: { now: 0, scale: 1 },
   taxis: [],
   shift: NO_SHIFT,
   objects: [],

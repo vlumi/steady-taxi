@@ -11,6 +11,8 @@ export type Config = {
   mapPath: string;
   /** How the map's speed limits are raised, for the taxis and the traffic alike. */
   speedLimits: SpeedLimits;
+  /** How many times faster than real time the game runs; the cars must be started with the same. */
+  timeScale: number;
   webRoot: string;
   maxSnapDistance: number;
   worldSyncMs: number;
@@ -36,6 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       factor: Number(env.SPEED_LIMIT_FACTOR ?? 1.67),
       atLeast: Number(env.SPEED_LIMIT_FLOOR ?? 30),
     },
+    timeScale: Number(env.TIME_SCALE ?? 1),
     webRoot: env.WEB_ROOT ?? join(import.meta.dirname, "../../web/dist"),
     maxSnapDistance: Number(env.MAX_SNAP_DISTANCE ?? 10),
     worldSyncMs: Number(env.WORLD_SYNC_MS ?? 200),

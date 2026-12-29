@@ -2,6 +2,7 @@ import type {
   CitySettings,
   ErrorResponse,
   FootfallLevel,
+  Player,
   Point,
   Pose,
   RoadMap,
@@ -53,12 +54,28 @@ export const stop = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`)
 export const setDispatched = (taxi: number, enabled: boolean) =>
   putSetting(`/api/taxis/${taxi}/dispatcher`, { enabled });
 export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);
-export const startShift = (level: ShiftLevel) =>
-  request("/api/shift", {
+export const startShift = () => command("POST", "/api/round/shift");
+export const openLobby = () => command("POST", "/api/round/lobby");
+export const setRoundLevel = (level: ShiftLevel) => putSetting("/api/round/level", { level });
+export const setRoundAutomatic = (enabled: boolean) =>
+  putSetting("/api/round/automatic", { enabled });
+export const leaveRound = (player: number) => command("DELETE", `/api/round/players/${player}`);
+export const setReady = (player: number, ready: boolean) =>
+  putSetting(`/api/round/players/${player}/ready`, { ready });
+export const takeTaxi = (player: number, taxi: number) =>
+  command("PUT", `/api/round/players/${player}/taxis/${taxi}`);
+export const releaseTaxi = (player: number, taxi: number) =>
+  command("DELETE", `/api/round/players/${player}/taxis/${taxi}`);
+
+export async function joinRound(name: string): Promise<Player> {
+  const response = await fetch("/api/round/players", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ level }),
+    body: JSON.stringify({ name }),
   });
+  if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
+  return response.json();
+}
 export const endShift = () => command("DELETE", "/api/shift");
 export const startRecording = () => command("POST", "/api/recording");
 export const stopRecording = () => command("DELETE", "/api/recording");
@@ -111,6 +128,7 @@ export const NO_SHIFT: ShiftState = {
   earnings: 0,
   delivered: 0,
   missed: 0,
+  takings: {},
   score: 0,
   best: null,
   lastEvent: null,
@@ -131,6 +149,14 @@ const DISCONNECTED: StreamMessage = {
   },
   clock: { now: 0, scale: 1 },
   taxis: [],
+  round: {
+    phase: "lobby",
+    players: [],
+    level: "busy",
+    automatic: true,
+    phaseEndsAt: null,
+    results: [],
+  },
   shift: NO_SHIFT,
   objects: [],
   footfall: "none",

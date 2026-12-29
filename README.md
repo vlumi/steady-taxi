@@ -41,7 +41,11 @@ On the city's page, **Other traffic** puts cars on the road, light or heavy. The
 
 **Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.
 
-**Start shift** begins a game: passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. The doors open while a passenger gets in or out. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
+The game is played in rounds, which the city runs. On the taxi page you join with a name and get a colour and a taxi; place it on the map and press **Ready**. When everyone who has joined is ready, a countdown starts the shift. After it the results stand for half a minute, and then the lobby opens for the next round. A player can take any taxi nobody has, give one up, and hand one to the dispatcher. On the city's page the level of the next shift is chosen, and the city can be told to take these steps by hand instead.
+
+Several people can play from their own browsers on one machine's taxis: start with `HOST=0.0.0.0` and as many taxis as there are players, and open the page from the other computers by the machine's address.
+
+In a shift passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. The doors open while a passenger gets in or out. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
 It needs Node.js 26 and Docker. The first start downloads Autoware's sample map (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large; set `MAP_PATH` to use another map directory. The car has no perception: it sees only the obstacles the sandbox places.
 

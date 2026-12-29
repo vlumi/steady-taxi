@@ -49,6 +49,7 @@ export function TaxiMarker({
   forHire = true,
   headlights = false,
   label,
+  color,
   ...props
 }: MarkerProps & {
   lights?: TaxiLights;
@@ -56,6 +57,8 @@ export function TaxiMarker({
   headlights?: boolean;
   /** A number to tell the taxi from others, drawn upright above it. */
   label?: number;
+  /** The colour of the player whose taxi it is, drawn as a band round it. */
+  color?: string;
 }) {
   const scale = Math.max(1, useMetresFor(MIN_LENGTH_PX) / LENGTH);
   const centre = (REAR + FRONT) / 2;
@@ -96,6 +99,17 @@ export function TaxiMarker({
               />
             )),
           )}
+        {color && (
+          <rect
+            className="owner"
+            stroke={color}
+            x={REAR - 0.3}
+            y={-HALF - 0.3}
+            width={LENGTH + 0.6}
+            height={WIDTH + 0.6}
+            rx={0.7}
+          />
+        )}
         <rect className="body" x={REAR} y={-HALF} width={LENGTH} height={WIDTH} rx={0.45} />
         {[-HALF + 0.08, HALF - 0.08 - CHECK * 2].map((y) => (
           <rect

@@ -224,6 +224,10 @@ Autoware then does what it would do on a real road. It stops for a pedestrian on
 
 The shift is a game laid over the driving, and Autoware knows nothing about it. The server puts ride requests on lanes a taxi can reach, watches each taxi's pose and speed, and counts a pickup or drop-off when a taxi stands inside the right circle for a few seconds. The only thing it asks of Autoware is to open and close the doors.
 
+### The round
+
+Above the shift sits the round, which is how the city runs the game. It has four phases: a lobby, a countdown, the shift and the results. Players join in the lobby, take taxis and say when they are ready; the round starts the shift when all are, notes who earned what when it ends, and opens the lobby again. A player is only a name, a colour and a list of taxis: there are no accounts and nothing is enforced.
+
 ## The map
 
 The map is an Autoware map directory kept outside the repository. Its road network is a [Lanelet2](https://github.com/fzi-forschungszentrum-informatik/Lanelet2) file: lanes as pairs of left and right bounds, with crossings, traffic lights and speed limits attached.

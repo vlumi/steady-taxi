@@ -9,7 +9,6 @@ import type {
   Point,
   Pose,
   RoadMap,
-  ShiftLevel,
   StreamMessage,
   TrafficLevel,
 } from "@steady-taxi/protocol";
@@ -20,7 +19,7 @@ import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { GameClock } from "../clock.ts";
 import type { Dispatcher } from "../game/dispatcher.ts";
-import { LEVELS } from "../game/levels.ts";
+import { NotNowError, UnknownPlayerError, type Round } from "../game/round.ts";
 import type { Shift } from "../game/shift.ts";
 import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
@@ -33,6 +32,7 @@ import type { Signals } from "../world/signals.ts";
 import type { Traffic } from "../world/traffic.ts";
 import type { World } from "../world/world.ts";
 import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
+import { registerRoundRoutes } from "./roundRoutes.ts";
 
 export type AppOptions = {
   city: {
@@ -44,6 +44,7 @@ export type AppOptions = {
   clock: GameClock;
   fleet: Fleet;
   shift: Shift;
+  round: Round;
   dispatcher: Dispatcher;
   world: World;
   footfall: Footfall;
@@ -92,6 +93,7 @@ export async function buildApp({
   clock,
   fleet,
   shift,
+  round,
   dispatcher,
   world,
   footfall,
@@ -231,25 +233,7 @@ export async function buildApp({
         reply.status(204);
       },
     });
-  app.post<{ Body?: { level?: ShiftLevel } }>(
-    "/api/shift",
-    {
-      schema: {
-        body: {
-          type: ["object", "null"],
-          properties: { level: { enum: ["quiet", "busy", "rush"] } },
-        },
-      },
-    },
-    async (request, reply) => {
-      const level = request.body?.level ?? "busy";
-      traffic.level = LEVELS[level].traffic;
-      footfall.level = LEVELS[level].footfall;
-      shift.start(clock.now(), level);
-      request.log.info({ level }, "shift started");
-      reply.status(204);
-    },
-  );
+  registerRoundRoutes(app, round, clock.now);
   onCommand("DELETE", "/api/shift", async () => shift.end(clock.now()));
 
   app.post<{ Body: ClickRequest }>("/api/world/cars", { schema: { body: point } }, (request) => {
@@ -367,6 +351,7 @@ export async function buildApp({
         eta: car.state && estimateArrival(car.state, laneletsById),
         dispatched: dispatcher.drives(id),
       })),
+      round: round.snapshot,
       shift: shift.snapshot,
       objects: [...world.objects, ...traffic.objects],
       footfall: footfall.level,
@@ -392,8 +377,8 @@ function flatten({ x, y }: { x: number; y: number }) {
 
 function statusOf(error: Error & { statusCode?: number }) {
   if (error instanceof OffRoadError) return 422;
-  if (error instanceof UnknownTaxiError) return 404;
-  if (error instanceof NotReadyError) return 409;
+  if (error instanceof UnknownTaxiError || error instanceof UnknownPlayerError) return 404;
+  if (error instanceof NotReadyError || error instanceof NotNowError) return 409;
   if (error instanceof CommandError) return 502;
   return error.statusCode ?? 500;
 }

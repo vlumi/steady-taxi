@@ -11,6 +11,8 @@ type Props = {
   /** The fleet's taxi ids, and the one the panel is about. */
   fleet: number[];
   taxi: Taxi | null;
+  /** The player's way into the round, and their place in it. */
+  lobby: ReactNode;
   timeScale: number;
   shiftRunning: boolean;
   onPickTaxi: (id: number) => void;
@@ -25,6 +27,7 @@ type Props = {
 export function ControlPanel({
   fleet,
   taxi,
+  lobby,
   timeScale,
   shiftRunning,
   onPickTaxi,
@@ -39,6 +42,7 @@ export function ControlPanel({
   return (
     <aside className="panel">
       <h1>Steady Taxi</h1>
+      {lobby}
       {taxi && car ? (
         <>
           {fleet.length > 1 && (
@@ -75,7 +79,7 @@ export function ControlPanel({
           {children}
         </>
       ) : (
-        <p className="hint">Waiting for the taxi to connect…</p>
+        taxi && <p className="hint">Waiting for the taxi to connect…</p>
       )}
       {error && (
         <p className="error" role="alert">

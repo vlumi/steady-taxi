@@ -21,7 +21,8 @@ Over-build first, then try everything and drop what does not work.
 11. **A believable world.** _Done._ Pedestrians wait behind the kerb for a red that will last them across; traffic takes turns at junctions and merges; `ADDED_CROSSINGS` chooses which junctions get an added crossing; stop lines and speed limits are marked on the map.
 12. **A shift that is a game.** _Done._ Shifts of a fixed length with a score and a best score, three levels, no moving a taxi during a shift, a dispatcher that can drive any taxi, passengers in a hurry and ones who mind the side of the road.
 13. **The city's own page.** _Done._ A page that shows everything and drives no taxi, with the traffic, pedestrians and lights on it, and the settings the cars start with: applying them starts the cars and the server again.
-14. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+14. **Rounds run by the city.** _Done._ Players join a lobby from the taxi page, get a colour and a taxi, place it and say they are ready; when all are, a countdown starts the shift, and after it the results stand before the next lobby. The city chooses the level and can take each step by hand.
+15. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -29,7 +30,7 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A real place** (step 14 above), and what a wider range of maps needs:
+1. **A real place** (step 15 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
 2. **A library of maps.**
@@ -44,14 +45,13 @@ In rough order.
    - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
    - Light timings and the shift's levels as settings.
    - Adding or taking away a taxi without starting the others again.
-4. **Rounds run by the city, with a lobby.** The city, not a player, starts the shift, and can run round after round by itself.
-   - A round goes through phases the server keeps and every page shows: a lobby, placing the taxis, the shift, the results, and back to the lobby.
-   - Lobby: a player joins with a name and gets a colour and one or more taxis. No permissions: the name is kept in the browser and anyone can take any free taxi.
-   - Placing: each player puts their taxis on the map and says they are ready. When everyone is, a countdown starts the shift. Depots, below, would be the natural places to start from.
-   - Results: earnings and score per player, since each ride is already credited to the taxi that carried it.
-   - Automation: the city starts when all are ready, drops a player who stays unready too long, and returns to the lobby after the results. Its own page becomes the scoreboard, with the controls to step in.
-   - This needs no second machine: with several taxis on one host and the page served to the local network, each browser can drive its own. That is a far cheaper multiplayer than companies running their own cars, limited by the host to about four taxis, and worth doing first.
-   - First step, useful with one player too: the phases, the ready button, and the shift's start moved to the city.
+4. **More of the round.**
+   - Seen only with one browser and one player joined through the API: two browsers, on two machines, wants trying.
+   - Nothing stops a player from commanding another's taxi, or from ending up with none when all are taken; watching without joining works.
+   - Players and their taxis are forgotten when the city starts again. A browser offers its last name to join again.
+   - A player's own score is their taxis' earnings; passengers nobody reached count against no one.
+   - Depots, below, as the places taxis start a round from, instead of anywhere.
+   - The results could stay until the city is told to go on, and show a history of rounds.
 5. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
 6. **Polish.**
    - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
@@ -123,6 +123,8 @@ Found on 2026-12-29:
 - Lanes through a junction can lead into one another (six of the sample map's 114 do). Treating such a pair as conflicting jams the whole map within minutes, each car waiting for itself.
 - Twenty minutes of heavy traffic with the give-way rules: two cars within 2 m of each other 1.1% of the time with the lights on and 0.5% with them off, down from 11.7% and 5.6%, with as many cars getting through.
 - A route set through the AD API is not "set" at once: setting off straight after `set_route_points` is refused, so the dispatcher sets off on the next state that shows the route.
+
+- Several players can share one host's taxis from their browsers today: the page needs only `HOST=0.0.0.0`. One taxi each at normal speed is about 1.7 cores a player.
 
 ## Constraints
 

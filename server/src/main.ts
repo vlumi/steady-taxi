@@ -2,7 +2,7 @@ import { pino } from "pino";
 import { connectBridge, followState } from "./car/bridge.ts";
 import { Fleet } from "./car/fleet.ts";
 import { gameClock } from "./clock.ts";
-import { loadConfig } from "./config.ts";
+import { loadConfig, RESTART_EXIT_CODE } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
 import { Dispatcher } from "./game/dispatcher.ts";
 import { LEVEL_RULES } from "./game/levels.ts";
@@ -14,6 +14,7 @@ import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
 import { lanePosesNear } from "./map/snap.ts";
 import { crossingOnRed } from "./world/crossingLights.ts";
+import { saveSettings, settingsOf } from "./settings.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
 import { lightsAheadOn } from "./world/lightsAhead.ts";
@@ -21,6 +22,9 @@ import { Signals } from "./world/signals.ts";
 import { keepFleetInformed } from "./world/sync.ts";
 import { Traffic } from "./world/traffic.ts";
 import { World } from "./world/world.ts";
+
+/** Long enough for the pages to be told that the city is starting again. */
+const RESTART_DELAY_MS = 300;
 
 const config = loadConfig();
 const log = pino({ level: config.logLevel });
@@ -66,6 +70,16 @@ const footfall = new Footfall(
 );
 const lightsAhead = lightsAheadOn(laneGraph, trafficLights);
 const { app, broadcast } = await buildApp({
+  city: {
+    settings: settingsOf(config),
+    startedAt: Date.now(),
+    restartWith: config.supervised
+      ? (settings) => {
+          saveSettings(config.settingsFile, settings);
+          setTimeout(() => process.exit(RESTART_EXIT_CODE), RESTART_DELAY_MS);
+        }
+      : undefined,
+  },
   clock,
   fleet,
   shift,

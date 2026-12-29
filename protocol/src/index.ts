@@ -73,6 +73,13 @@ export type Ride = {
   requestedAt: number;
   expiresAt: number;
   fare: number;
+  /** In a hurry: gives up sooner and pays more. */
+  hurried: boolean;
+  /**
+   * The way, in radians, the taxi must face to set the passenger down on their side of
+   * the road; null when either side will do.
+   */
+  dropoffHeading: number | null;
 };
 
 /** How demanding a shift is: its passengers, and the traffic and pedestrians that come with it. */

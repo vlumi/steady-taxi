@@ -2,7 +2,7 @@ import type { CarState, Point, Pose, Ride, ShiftLevel, ShiftState } from "@stead
 import type { RoadPosition } from "../map/roadPosition.ts";
 import { distance, projectOntoSegment } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
-import { randomSpot, randomSpotAwayFrom } from "./spots.ts";
+import { laneHeadingAt, randomSpot, randomSpotAwayFrom } from "./spots.ts";
 
 export type ShiftRules = {
   /** How long a shift lasts. */
@@ -28,6 +28,13 @@ export type ShiftRules = {
   topTip: number;
   /** Taken off the score for every passenger who gave up. */
   missedPenalty: number;
+  /** The share of passengers in a hurry, and what that does to their patience and fare. */
+  hurriedShare: number;
+  hurriedPatience: number;
+  hurriedFare: number;
+  /** The share of passengers who must be set down on their side of the road, and what they pay for it. */
+  kerbShare: number;
+  kerbFare: number;
 };
 
 export const DEFAULT_RULES: ShiftRules = {
@@ -45,6 +52,11 @@ export const DEFAULT_RULES: ShiftRules = {
   callOutPerMetre: 0.004,
   topTip: 0.3,
   missedPenalty: 2,
+  hurriedShare: 0.2,
+  hurriedPatience: 0.6,
+  hurriedFare: 1.5,
+  kerbShare: 0.25,
+  kerbFare: 1.2,
 };
 
 /** The same rules at every level. */
@@ -65,7 +77,7 @@ const BODY = { rear: -1.1, front: 3.79 };
 export type DrivingDistance = (from: RoadPosition, to: RoadPosition) => number;
 
 /** What the shift remembers about one taxi between ticks. */
-type Standing = { since: number | null; doorsOpenUntil: number; turnedAway: boolean };
+type Standing = { since: number | null; doorsOpenUntil: number; toldWhy: string | null };
 
 /**
  * A shift of ride requests. Each taxi carries one passenger at a time and serves
@@ -138,11 +150,11 @@ export class Shift {
     this.expire(now);
     this.request(now);
 
-    const memory = this.standing.get(taxi) ?? { since: null, doorsOpenUntil: 0, turnedAway: false };
+    const memory = this.standing.get(taxi) ?? { since: null, doorsOpenUntil: 0, toldWhy: null };
     this.standing.set(taxi, memory);
     const still = car.pose !== null && Math.abs(car.speed ?? 0) < STANDING_SPEED;
     const due = still ? this.serviceDueAt(taxi, car.pose!) : undefined;
-    this.turnAway(taxi, memory, still && !due && this.fullAtPickup(taxi, car.pose!), now);
+    this.explain(memory, still && !due ? this.whyNobodyMoves(taxi, car.pose!) : null, now);
     if (!due) {
       memory.since = null;
       this.setBoarding(taxi, still && now < memory.doorsOpenUntil);
@@ -161,8 +173,8 @@ export class Shift {
   /** The ride a taxi could serve where it stands: its passenger's drop-off, or a pickup. */
   private serviceDueAt(taxi: number, at: Pose): Ride | undefined {
     const aboard = this.state.rides.find((ride) => ride.taxi === taxi);
-    if (aboard) return this.reaches(at, aboard.dropoff) ? aboard : undefined;
-    return this.waitingAt(at);
+    if (!aboard) return this.waitingAt(at);
+    return this.reaches(at, aboard.dropoff) && onTheirSide(at, aboard) ? aboard : undefined;
   }
 
   private waitingAt(at: Pose) {
@@ -171,14 +183,20 @@ export class Shift {
     );
   }
 
-  private fullAtPickup(taxi: number, at: Pose) {
-    return this.state.rides.some((ride) => ride.taxi === taxi) && this.waitingAt(at) !== undefined;
+  /** Why a taxi standing where it could be expected to serve somebody does not. */
+  private whyNobodyMoves(taxi: number, at: Pose) {
+    const aboard = this.state.rides.find((ride) => ride.taxi === taxi);
+    if (!aboard) return null;
+    if (this.reaches(at, aboard.dropoff)) {
+      return `Passenger ${aboard.id} wants the other side of the road`;
+    }
+    return this.waitingAt(at) ? `Taxi ${taxi} already has a passenger` : null;
   }
 
-  /** Says once per stop that a taxi with a passenger aboard cannot take the one waiting here. */
-  private turnAway(taxi: number, memory: Standing, full: boolean, now: number) {
-    if (full && !memory.turnedAway) this.announce(now, `Taxi ${taxi} already has a passenger`);
-    memory.turnedAway = full;
+  /** Announces a reason once per stop. */
+  private explain(memory: Standing, why: string | null, now: number) {
+    if (why && why !== memory.toldWhy) this.announce(now, why);
+    memory.toldWhy = why;
   }
 
   /** Whether any part of a taxi standing at the pose is inside the zone around a centre. */
@@ -242,10 +260,13 @@ export class Shift {
     const dropoff = randomSpotAwayFrom(this.lanes, pickup, this.rules.minRideDistance, this.random);
     const approach = this.approachTo(pickup);
     const taxis = Math.max(1, this.poses.size);
+    const hurried = this.drawn(this.rules.hurriedShare);
+    const kerbside = this.drawn(this.rules.kerbShare);
     const patience =
-      this.rules.patience +
-      approach / this.rules.approachSpeed +
-      (waiting / taxis) * this.rules.queueing;
+      (this.rules.patience +
+        approach / this.rules.approachSpeed +
+        (waiting / taxis) * this.rules.queueing) *
+      (hurried ? this.rules.hurriedPatience : 1);
     const ride: Ride = {
       id: this.nextId++,
       pickup,
@@ -255,9 +276,13 @@ export class Shift {
       requestedAt: now,
       expiresAt: now + patience * 1000,
       fare:
-        this.rules.baseFare +
-        this.rules.farePerMetre * distance(pickup, dropoff) +
-        this.rules.callOutPerMetre * approach,
+        (this.rules.baseFare +
+          this.rules.farePerMetre * distance(pickup, dropoff) +
+          this.rules.callOutPerMetre * approach) *
+        (hurried ? this.rules.hurriedFare : 1) *
+        (kerbside ? this.rules.kerbFare : 1),
+      hurried,
+      dropoffHeading: kerbside ? laneHeadingAt(this.lanes, dropoff) : null,
     };
     this.update({ rides: [...this.state.rides, ride] });
 
@@ -280,6 +305,11 @@ export class Shift {
   private wayBetween(from: RoadPosition, to: RoadPosition) {
     const driven = this.drivingDistance(from, to);
     return Number.isFinite(driven) ? driven : distance(from, to);
+  }
+
+  /** Whether a passenger is one of a kind that a share of them are; a share of none draws nothing. */
+  private drawn(share: number) {
+    return share > 0 && this.random() < share;
   }
 
   private update(changes: Partial<ShiftState>) {
@@ -307,4 +337,9 @@ export class Shift {
       lastEvent: null,
     };
   }
+}
+
+/** Whether a taxi faces the way its passenger's side of the road runs, when they mind. */
+function onTheirSide(at: Pose, ride: Ride) {
+  return ride.dropoffHeading === null || Math.cos(at.yaw - ride.dropoffHeading) > 0;
 }

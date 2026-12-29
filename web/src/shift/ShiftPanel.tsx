@@ -99,6 +99,7 @@ function RideRow({ ride, now, timeScale }: { ride: Ride; now: number; timeScale:
       <li className="aboard">
         <span>
           Passenger {ride.id} aboard taxi {ride.taxi}
+          {ride.dropoffHeading != null && ", minds the side of the road"}
         </span>
         <span>{ride.fare.toFixed(2)}</span>
       </li>
@@ -108,7 +109,9 @@ function RideRow({ ride, now, timeScale }: { ride: Ride; now: number; timeScale:
   return (
     <li className={patienceLevel(share)}>
       <span>
-        Passenger {ride.id}, {formatDuration((ride.expiresAt - now) / 1000 / timeScale)} left
+        Passenger {ride.id}
+        {ride.hurried && " in a hurry"}, {formatDuration((ride.expiresAt - now) / 1000 / timeScale)}{" "}
+        left
       </span>
       <span>{ride.fare.toFixed(2)}</span>
       <meter min={0} max={1} value={share} aria-label={`Patience of passenger ${ride.id}`} />

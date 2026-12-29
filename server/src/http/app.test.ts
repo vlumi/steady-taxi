@@ -347,3 +347,27 @@ test("a command for a taxi that does not exist is not found", async () => {
   expect(response.statusCode).toBe(404);
   expect(response.json()).toEqual({ error: "there is no taxi 7" });
 });
+
+test("a placed taxi cannot be moved during a shift, but one not yet placed can be put down", async () => {
+  const { app, bridge } = await appWith(parked);
+  await app.inject({ method: "POST", url: "/api/shift" });
+
+  const moved = await app.inject({
+    method: "POST",
+    url: "/api/taxis/1/position",
+    payload: { x: 5, y: 0 },
+  });
+
+  expect(moved.statusCode).toBe(409);
+  expect(moved.json()).toEqual({ error: "a taxi cannot be moved during a shift" });
+  expect(bridge.initialize).not.toHaveBeenCalled();
+
+  const unplaced = await appWith({ ...parked, localization: "uninitialized" });
+  await unplaced.app.inject({ method: "POST", url: "/api/shift" });
+  const put = await unplaced.app.inject({
+    method: "POST",
+    url: "/api/taxis/1/position",
+    payload: { x: 5, y: 0 },
+  });
+  expect(put.statusCode).toBe(200);
+});

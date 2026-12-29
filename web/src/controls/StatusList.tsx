@@ -35,7 +35,8 @@ export function StatusList({ car, eta, now = Date.now(), timeScale = 1 }: Props)
   );
 }
 
-function summaryOf(car: CarState) {
+/** What a taxi is doing, in a word or two. */
+export function summaryOf(car: CarState) {
   if (car.localization !== "initialized") return "not placed";
   if (car.routing === "arrived") return "arrived";
   if (car.operationMode === "autonomous") {

@@ -134,7 +134,28 @@ export type Taxi = {
  */
 export type GameTime = { now: number; scale: number };
 
+/** What the city is started with. Changing any of it starts the cars again. */
+export type CitySettings = {
+  taxis: number;
+  /** How many times faster than real time everything runs. */
+  timeScale: number;
+  /** What the map's speed limits are multiplied by, and the lowest, in km/h, any lane is left with. */
+  speedLimitFactor: number;
+  speedLimitFloor: number;
+  /** Which junctions get a zebra crossing the map does not have. */
+  addedCrossings: "all" | "unsignalled" | "none";
+};
+
+export type CityState = {
+  settings: CitySettings;
+  /** When the server started, in real milliseconds since the epoch; the map may differ after each start. */
+  startedAt: number;
+  /** Whether the cars and the server are about to start again with changed settings. */
+  restarting: boolean;
+};
+
 export type StreamMessage = {
+  city: CityState;
   clock: GameTime;
   taxis: Taxi[];
   shift: ShiftState;

@@ -2,6 +2,7 @@ import { createReadStream, existsSync } from "node:fs";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import type {
+  CitySettings,
   ClickRequest,
   ErrorResponse,
   FootfallLevel,
@@ -34,6 +35,12 @@ import type { World } from "../world/world.ts";
 import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
 
 export type AppOptions = {
+  city: {
+    settings: CitySettings;
+    startedAt: number;
+    /** Saves changed settings and starts the city again with them; absent when nothing would start it again. */
+    restartWith?: (settings: CitySettings) => void;
+  };
   clock: GameClock;
   fleet: Fleet;
   shift: Shift;
@@ -54,6 +61,19 @@ export type AppOptions = {
 
 class OffRoadError extends Error {}
 
+const CITY_SETTINGS = {
+  type: "object",
+  additionalProperties: false,
+  required: ["taxis", "timeScale", "speedLimitFactor", "speedLimitFloor", "addedCrossings"],
+  properties: {
+    taxis: { type: "integer", minimum: 1, maximum: 4 },
+    timeScale: { type: "number", minimum: 1, maximum: 4 },
+    speedLimitFactor: { type: "number", minimum: 0.5, maximum: 3 },
+    speedLimitFloor: { type: "number", minimum: 0, maximum: 60 },
+    addedCrossings: { enum: ["all", "unsignalled", "none"] },
+  },
+};
+
 const KMH_PER_MS = 3.6;
 
 /** How far, in metres, a click may be from the object it removes. */
@@ -68,6 +88,7 @@ const point = {
 };
 
 export async function buildApp({
+  city,
   clock,
   fleet,
   shift,
@@ -292,6 +313,22 @@ export async function buildApp({
     },
   );
 
+  let restarting = false;
+  app.put<{ Body: CitySettings }>(
+    "/api/city/settings",
+    { schema: { body: CITY_SETTINGS } },
+    async (request, reply) => {
+      if (!city.restartWith) {
+        throw new NotReadyError("start with npm start to change the city from the page");
+      }
+      restarting = true;
+      broadcast();
+      city.restartWith(request.body);
+      request.log.info(request.body, "city settings changed, starting again");
+      reply.status(202);
+    },
+  );
+
   const streams = new Set<{ send(data: string): void }>();
   app.get("/api/stream", { websocket: true }, (socket) => {
     streams.add(socket);
@@ -321,6 +358,7 @@ export async function buildApp({
   const broadcast = () => {
     const now = clock.now();
     const message: StreamMessage = {
+      city: { settings: city.settings, startedAt: city.startedAt, restarting },
       clock: { now, scale: clock.scale },
       taxis: fleet.taxis.map(({ id, car }) => ({
         id,

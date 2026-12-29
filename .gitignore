@@ -3,6 +3,7 @@ dist
 coverage
 .env
 recordings/
+settings.json
 sim/generated/
 __pycache__
 .DS_Store

@@ -1,6 +1,5 @@
-import type { FootfallLevel, Taxi, TrafficLevel } from "@steady-taxi/protocol";
+import type { Taxi } from "@steady-taxi/protocol";
 import { clearObjects, setDispatched } from "../api.ts";
-import { WorldSettings } from "../world/WorldSettings.tsx";
 import type { ReactNode } from "react";
 import { ChoiceRow } from "./ChoiceRow.tsx";
 import { JourneyButtons } from "./JourneyButtons.tsx";
@@ -16,9 +15,6 @@ type Props = {
   shiftRunning: boolean;
   onPickTaxi: (id: number) => void;
   obstacles: number;
-  footfall: FootfallLevel;
-  traffic: TrafficLevel;
-  signalsEnabled: boolean;
   tool: Tool;
   onPick: (tool: Tool) => void;
   run: (action: () => Promise<void>) => void;
@@ -33,9 +29,6 @@ export function ControlPanel({
   shiftRunning,
   onPickTaxi,
   obstacles,
-  footfall,
-  traffic,
-  signalsEnabled,
   tool,
   onPick,
   run,
@@ -79,15 +72,6 @@ export function ControlPanel({
             onChoose={(enabled) => run(() => setDispatched(taxi.id, enabled))}
           />
           <StatusList car={car} eta={taxi.eta} timeScale={timeScale} />
-          <details>
-            <summary>Around the taxi</summary>
-            <WorldSettings
-              traffic={traffic}
-              footfall={footfall}
-              signalsEnabled={signalsEnabled}
-              run={run}
-            />
-          </details>
           {children}
         </>
       ) : (
@@ -98,6 +82,9 @@ export function ControlPanel({
           {error}
         </p>
       )}
+      <p className="hint">
+        <a href="?city">The city: traffic, lights and settings</a>
+      </p>
     </aside>
   );
 }

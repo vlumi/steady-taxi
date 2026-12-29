@@ -256,17 +256,22 @@ flowchart LR
 
 The page is deliberately thin. It keeps almost no state of its own: the server streams one message with everything to draw (every taxi, the world, the lights, the shift), and the page redraws from the latest one. The map is a single SVG in map coordinates, with layers for lanes, crossings, lights, objects, rides and taxis.
 
+There are two live pages over the same stream. One is for driving a taxi. The other is the city's own: it shows every taxi and commands none, and it holds the settings. Since every page redraws from the stream, a change made in one browser shows in all the others.
+
 Because one stream holds everything, **recording** is simply saving that stream, together with the map, to a file. **Replay** feeds a saved file to the same drawing code in place of the live stream, which is why a recording plays from any static web host with no server and no simulator.
 
 ## Starting and stopping
 
-`npm start` does these in order:
+`npm start` builds the page and then hands over to a small supervisor (`server/src/start.ts`), which does these in order:
 
-1. Checks the map is there (downloading Autoware's sample map the first time) and writes the generated copy for the cars.
-2. Starts one pair of containers per taxi and waits until each bridge answers. Each taxi is its own Compose project with its bridge on its own local port.
-3. Builds the page and starts the server, which serves the page and connects to every bridge.
+1. Reads the settings saved from the city's page, if any, and lays them over the environment.
+2. Checks the map is there (downloading Autoware's sample map the first time) and writes the generated copy for the cars.
+3. Starts the containers of each taxi and waits until each bridge answers. Each taxi is its own Compose project with its bridge on its own local port.
+4. Starts the server, which serves the page and connects to every bridge.
 
-`npm stop` stops the containers. The server keeps nothing between runs except recordings.
+Some settings are part of what a car is started with: how many there are, the clock they run on, and the speed limits and crossings in the map file they load. When one of these is changed from the city's page, the server saves the settings and exits with a code that asks to be started again; the supervisor then stops the cars and goes through the steps again. The pages reconnect and read the map afresh.
+
+`npm stop` stops the containers. The server keeps nothing between runs except recordings and those settings.
 
 ## Where to look next
 

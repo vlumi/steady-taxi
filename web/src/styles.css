@@ -616,3 +616,7 @@ main[data-theme="day"] .waypoint text {
   stroke: var(--ground);
   stroke-width: 0.35px;
 }
+
+.panel .taxi-row {
+  display: contents;
+}

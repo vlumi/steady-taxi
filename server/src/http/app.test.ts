@@ -66,7 +66,15 @@ const crossing: Crosswalk = {
   ],
 };
 
-async function appWith(state: CarState | null) {
+const CITY = {
+  taxis: 1,
+  timeScale: 1,
+  speedLimitFactor: 1.67,
+  speedLimitFloor: 30,
+  addedCrossings: "all" as const,
+};
+
+async function appWith(state: CarState | null, supervised = true) {
   const bridge = {
     initialize: vi.fn(async () => {}),
     setRoute: vi.fn(async () => {}),
@@ -92,7 +100,9 @@ async function appWith(state: CarState | null) {
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);
   const traffic = new Traffic(laneGraphOf([road]), [], idSource());
+  const restartWith = vi.fn();
   const { app } = await buildApp({
+    city: { settings: CITY, startedAt: 1000, restartWith: supervised ? restartWith : undefined },
     clock: gameClock(1),
     fleet,
     shift,
@@ -108,7 +118,7 @@ async function appWith(state: CarState | null) {
     recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
     maxSnapDistance: 5,
   });
-  return { app, bridge, shift, dispatcher, world, footfall, signals, traffic };
+  return { app, bridge, shift, dispatcher, world, footfall, signals, traffic, restartWith };
 }
 
 test("serves stop lines with where their signs stand", async () => {
@@ -419,4 +429,42 @@ test("a taxi is handed to the dispatcher and taken back over HTTP", async () => 
   await put(false);
   expect(dispatcher.drives(1)).toBe(false);
   expect((await put(true, 9)).statusCode).toBe(404);
+});
+
+test("changed city settings are handed on to start the city again", async () => {
+  const { app, restartWith } = await appWith(parked);
+  const settings = { ...CITY, taxis: 2, timeScale: 2 };
+
+  const response = await app.inject({
+    method: "PUT",
+    url: "/api/city/settings",
+    payload: settings,
+  });
+
+  expect(response.statusCode).toBe(202);
+  expect(restartWith).toHaveBeenCalledWith(settings);
+});
+
+test("city settings out of range are refused", async () => {
+  const { app, restartWith } = await appWith(parked);
+
+  const response = await app.inject({
+    method: "PUT",
+    url: "/api/city/settings",
+    payload: { ...CITY, taxis: 9 },
+  });
+
+  expect(response.statusCode).toBe(400);
+  expect(restartWith).not.toHaveBeenCalled();
+});
+
+test("a server nothing would start again does not take city settings", async () => {
+  const { app } = await appWith(parked, false);
+
+  const response = await app.inject({ method: "PUT", url: "/api/city/settings", payload: CITY });
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toEqual({
+    error: "start with npm start to change the city from the page",
+  });
 });

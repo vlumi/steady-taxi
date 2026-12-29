@@ -1,4 +1,5 @@
 import type {
+  CitySettings,
   ErrorResponse,
   FootfallLevel,
   Point,
@@ -11,10 +12,21 @@ import type {
 } from "@steady-taxi/protocol";
 import { useEffect, useState } from "react";
 
-export async function fetchRoadMap(): Promise<RoadMap> {
+async function fetchRoadMap(): Promise<RoadMap> {
   const response = await fetch("/api/map");
   if (!response.ok) throw new Error(`map: ${response.status}`);
   return response.json();
+}
+
+/** The city's map, read again whenever the city has started anew, since it may have changed. */
+export function useRoadMap(cityStartedAt: number): RoadMap | null {
+  const [roadMap, setRoadMap] = useState<RoadMap | null>(null);
+
+  useEffect(() => {
+    if (cityStartedAt !== NOT_STARTED) fetchRoadMap().then(setRoadMap, () => setRoadMap(null));
+  }, [cityStartedAt]);
+
+  return roadMap;
 }
 
 export const placeCar = (point: Point, taxi: number) =>
@@ -32,6 +44,8 @@ export const setFootfall = (level: FootfallLevel) => putSetting("/api/world/foot
 export const setTraffic = (level: TrafficLevel) => putSetting("/api/world/traffic", { level });
 export const setSignalsEnabled = (enabled: boolean) =>
   putSetting("/api/world/signals", { enabled });
+export const setCitySettings = (settings: CitySettings) =>
+  putSetting("/api/city/settings", settings);
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
 export const go = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
@@ -101,7 +115,20 @@ export const NO_SHIFT: ShiftState = {
   best: null,
   lastEvent: null,
 };
+/** The start time a page shows before the city has told it anything. */
+const NOT_STARTED = 0;
 const DISCONNECTED: StreamMessage = {
+  city: {
+    settings: {
+      taxis: 0,
+      timeScale: 1,
+      speedLimitFactor: 1,
+      speedLimitFloor: 0,
+      addedCrossings: "all",
+    },
+    startedAt: NOT_STARTED,
+    restarting: false,
+  },
   clock: { now: 0, scale: 1 },
   taxis: [],
   shift: NO_SHIFT,

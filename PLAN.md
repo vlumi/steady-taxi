@@ -20,7 +20,8 @@ Over-build first, then try everything and drop what does not work.
 10. **Quick enough to play.** _Done._ Patience and fares that follow the drive to the pickup, shorter light cycles that favour the taxis, speed limits raised to 50 km/h with brisker acceleration and cornering, and `TIME_SCALE` to run everything faster than real time.
 11. **A believable world.** _Done._ Pedestrians wait behind the kerb for a red that will last them across; traffic takes turns at junctions and merges; `ADDED_CROSSINGS` chooses which junctions get an added crossing; stop lines and speed limits are marked on the map.
 12. **A shift that is a game.** _Done._ Shifts of a fixed length with a score and a best score, three levels, no moving a taxi during a shift, a dispatcher that can drive any taxi, passengers in a hurry and ones who mind the side of the road.
-13. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+13. **The city's own page.** _Done._ A page that shows everything and drives no taxi, with the traffic, pedestrians and lights on it, and the settings the cars start with: applying them starts the cars and the server again.
+14. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -28,11 +29,23 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A real place** (step 13 above), and what a wider range of maps needs:
+1. **A real place** (step 14 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
-2. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
-3. **Polish.**
+2. **A library of maps.**
+   - A folder per map with a small description beside it: name, attribution and licence, which side of the road it drives on, suggested settings. A description can carry a download address and checksum instead of the map, as the sample map is fetched now, so the repository holds a catalogue and no map data.
+   - Choosing one from the city's page, like the other settings the cars start with.
+   - A check on import, with a preview, before any car is started: a projection we support, lanes that connect into a drivable loop, speed limits present, lights and crossings that pair up, enough kerbside lanes for passengers. The server already reads a map without the simulator.
+   - More projections than MGRS.
+   - Where maps come from, easiest first: existing Autoware maps (which public ones there are has not been looked at); a generator of our own for a grid of blocks or a loop track, which also gives multi-lane and right-hand maps to test with; maps drawn by hand in a Lanelet2 editor; conversion from OpenStreetMap, which is the hardest and wants research first.
+   - To find out first: whether the planning simulator insists on a point cloud file beside the lanes. That decides whether generated maps work at all.
+3. **More of the city on its page.**
+   - The traffic, pedestrians and lights go back to their defaults when the city starts again; they should be saved with the rest.
+   - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
+   - Light timings and the shift's levels as settings.
+   - Adding or taking away a taxi without starting the others again.
+4. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
+5. **Polish.**
    - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
    - A taxi stuck during a shift, at a dead end or after an emergency stop, cannot be rescued without ending the shift.
    - Traffic cars still overlap now and then where one follows another over the map's very short lanes, and they take no notice of stop lines.

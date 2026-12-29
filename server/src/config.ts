@@ -20,7 +20,14 @@ export type Config = {
   maxSnapDistance: number;
   worldSyncMs: number;
   recordingsDir: string;
+  /** Where the settings changed from the page are kept. */
+  settingsFile: string;
+  /** Whether start.ts runs this server, and starts it again when it exits asking for that. */
+  supervised: boolean;
 };
+
+/** The server exits with this code to be started again, cars and all, with the saved settings. */
+export const RESTART_EXIT_CODE = 75;
 
 /** Taxi n's bridge listens on this port plus n - 1, as sim/up.sh starts them. */
 const FIRST_BRIDGE_PORT = 8765;
@@ -47,6 +54,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxSnapDistance: Number(env.MAX_SNAP_DISTANCE ?? 10),
     worldSyncMs: Number(env.WORLD_SYNC_MS ?? 200),
     recordingsDir: env.RECORDINGS_DIR ?? join(import.meta.dirname, "../../recordings"),
+    settingsFile: env.SETTINGS_FILE ?? join(import.meta.dirname, "../../settings.json"),
+    supervised: env.STEADY_TAXI_SUPERVISED === "1",
   };
 }
 

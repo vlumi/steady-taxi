@@ -41,7 +41,6 @@ In rough order.
    - Where maps come from, easiest first: existing Autoware maps (which public ones there are has not been looked at); a generator of our own for a grid of blocks or a loop track, which also gives multi-lane and right-hand maps to test with; maps drawn by hand in a Lanelet2 editor; conversion from OpenStreetMap, which is the hardest and wants research first.
    - To find out first: whether the planning simulator insists on a point cloud file beside the lanes. That decides whether generated maps work at all.
 3. **More of the city on its page.**
-   - The traffic, pedestrians and lights go back to their defaults when the city starts again; they should be saved with the rest.
    - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
    - Light timings and the shift's levels as settings.
    - Adding or taking away a taxi without starting the others again.

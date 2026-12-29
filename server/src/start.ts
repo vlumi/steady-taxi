@@ -12,7 +12,7 @@ const run = (command: string, args: string[], env: NodeJS.ProcessEnv) =>
   spawnSync(command, args, { cwd: root, env, stdio: "inherit" }).status ?? 1;
 
 for (let restarting = false; ; restarting = true) {
-  const saved = savedSettings(loadConfig().settingsFile);
+  const saved = savedSettings(loadConfig().settingsFile).start ?? {};
   const env = { ...process.env, ...asEnvironment(saved), STEADY_TAXI_SUPERVISED: "1" };
 
   if (restarting) run("sim/up.sh", ["down"], env);

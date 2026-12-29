@@ -62,7 +62,7 @@ export function Scene({
       <Line className="trail" points={trail.map(({ x, y }) => [x, y])} />
       <SignalLayer lights={roadMap.trafficLights} signals={signals} />
       <RideMarkers shift={shift} now={now} />
-      {placed.map(({ id, car, plan }) => (
+      {placed.map(({ id, car, plan, journey }) => (
         <g key={id} className={id === selected ? undefined : "other-taxi"}>
           {car.routing === "set" && <Line className="path" points={car.path} />}
           {plan && car.routing !== "unset" && (
@@ -73,6 +73,10 @@ export function Scene({
               <GoalMarker pose={plan.goal} />
             </>
           )}
+          {/* Recordings made before taxis had stops to come have none in them. */}
+          {(journey?.stops ?? []).map((stop, i) => (
+            <GoalMarker key={i} pose={stop} label={i + 1} />
+          ))}
         </g>
       ))}
       <ObjectMarkers objects={objects} />

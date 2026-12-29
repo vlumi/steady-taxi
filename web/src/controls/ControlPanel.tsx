@@ -65,7 +65,7 @@ export function ControlPanel({
               Remove all {obstacles} obstacles
             </button>
           )}
-          <JourneyButtons taxi={taxi.id} car={car} run={run} />
+          <JourneyButtons taxi={taxi} car={car} run={run} />
           <ChoiceRow
             title="During a shift, driven by"
             options={[
@@ -75,7 +75,7 @@ export function ControlPanel({
             chosen={taxi.dispatched}
             onChoose={(enabled) => run(() => setDispatched(taxi.id, enabled))}
           />
-          <StatusList car={car} eta={taxi.eta} timeScale={timeScale} />
+          <StatusList car={car} eta={taxi.eta} journey={taxi.journey} timeScale={timeScale} />
           {children}
         </>
       ) : (

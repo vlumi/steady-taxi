@@ -33,8 +33,8 @@ export function useRoadMap(cityStartedAt: number): RoadMap | null {
 
 export const placeCar = (point: Point, taxi: number) =>
   postClick(`/api/taxis/${taxi}/position`, point);
-export const setDestination = (point: Point, taxi: number) =>
-  postClick(`/api/taxis/${taxi}/destination`, point);
+export const addStop = (point: Point, taxi: number) => postClick(`/api/taxis/${taxi}/stops`, point);
+export const removeLastStop = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/stops/last`);
 export const addWaypoint = (point: Point, taxi: number) =>
   postClick(`/api/taxis/${taxi}/waypoints`, point);
 
@@ -56,8 +56,8 @@ export const setCitySettings = (settings: CitySettings) =>
   putSetting("/api/city/settings", settings);
 export const clearObjects = () => command("DELETE", "/api/world/objects");
 
-export const go = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
-export const stop = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
+export const resume = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
+export const hold = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
 export const setDispatched = (taxi: number, enabled: boolean) =>
   putSetting(`/api/taxis/${taxi}/dispatcher`, { enabled });
 export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);

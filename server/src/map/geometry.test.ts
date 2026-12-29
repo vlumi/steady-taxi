@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { insidePolygon, locateOn, pointAlong, poseAlong, projectOntoSegment } from "./geometry.ts";
+import {
+  insidePolygon,
+  linesCross,
+  locateOn,
+  pointAlong,
+  poseAlong,
+  projectOntoSegment,
+} from "./geometry.ts";
 
 const flat = (x: number, y: number) => ({ x, y, z: 0 });
 
@@ -54,4 +61,13 @@ test("tells whether a point is inside a polygon", () => {
 
   expect(insidePolygon({ x: 1, y: 3 }, square)).toBe(true);
   expect(insidePolygon({ x: 5, y: 3 }, square)).toBe(false);
+});
+
+test("lines cross where any of their segments do, and not where they only meet or run apart", () => {
+  const eastward = [flat(0, 0), flat(5, 0), flat(10, 0)];
+
+  expect(linesCross(eastward, [flat(7, -3), flat(7, 3)])).toBe(true);
+  expect(linesCross(eastward, [flat(7, 1), flat(7, 3)])).toBe(false);
+  expect(linesCross(eastward, [flat(10, 0), flat(10, 5)])).toBe(false);
+  expect(linesCross(eastward, [flat(0, 2), flat(10, 2)])).toBe(false);
 });

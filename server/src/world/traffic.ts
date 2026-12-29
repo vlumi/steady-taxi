@@ -3,6 +3,7 @@ import { locateOn, poseAlong } from "../map/geometry.ts";
 import type { LaneGraph } from "../map/graph.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import type { TrafficLight } from "../map/trafficLights.ts";
+import { junctionConflicts } from "./junctionConflicts.ts";
 import { SIZES } from "./world.ts";
 
 const CARS: Record<TrafficLevel, number> = { none: 0, light: 6, heavy: 14 };
@@ -30,11 +31,15 @@ type Driver = {
 };
 
 /** Something a driver must not run into: how far along which lane its near end is. */
-type Hazard = { laneId: number; along: number };
+type Hazard = { laneId: number; along: number; vehicle: boolean };
+
+/** A driver this near the end of its lane is about to drive into the junction ahead. */
+const ABOUT_TO_ENTER = 30;
 
 /**
  * Other cars: each follows its lane at the limit, picks a way at every branch,
- * keeps its distance, waits at red lights and leaves where the map ends.
+ * keeps its distance, waits at red lights, gives way at junctions to whoever
+ * is on them or nearer to them, and leaves where the map ends.
  */
 export class Traffic {
   level: TrafficLevel = "none";
@@ -43,6 +48,7 @@ export class Traffic {
   private lastTick: number | null = null;
   private nextSpawnAt = 0;
   private readonly lightOfLane: Map<number, number>;
+  private readonly conflicts: Map<number, Set<number>>;
 
   private readonly graph: LaneGraph;
   private readonly nextId: () => number;
@@ -57,6 +63,7 @@ export class Traffic {
     this.graph = graph;
     this.nextId = nextId;
     this.random = random;
+    this.conflicts = junctionConflicts(graph.lanes);
     this.lightOfLane = new Map(
       lights.flatMap((light) => light.laneletIds.map((laneId) => [laneId, light.id])),
     );
@@ -74,10 +81,10 @@ export class Traffic {
   }
 
   /**
-   * Moves every car on to this moment. `others` are things to keep clear of
-   * besides the cars themselves: the taxi, parked cars, pedestrians.
+   * Moves every car on to this moment. Besides one another the cars keep clear of
+   * the taxis and of `others`: parked cars and pedestrians.
    */
-  tick(now: number, signals: SignalState[], others: Point[]) {
+  tick(now: number, signals: SignalState[], others: Point[], taxis: Point[] = []) {
     const dt = this.lastTick === null ? 0 : Math.min(1, (now - this.lastTick) / 1000);
     this.lastTick = now;
     if (this.level === "none") this.drivers = [];
@@ -85,7 +92,11 @@ export class Traffic {
     const closed = new Set(
       signals.filter((signal) => signal.color !== "green").map((signal) => signal.id),
     );
-    const hazards = [...this.hazardsFrom(others), ...this.drivers.map(tailOf)];
+    const hazards = [
+      ...this.hazardsFrom(others, false),
+      ...this.hazardsFrom(taxis, true),
+      ...this.drivers.map(tailOf),
+    ];
 
     for (const driver of this.drivers) this.drive(driver, dt, hazards, closed);
     this.drivers = this.drivers.filter((driver) => driver.along < this.lengthOf(driver.lane));
@@ -122,13 +133,43 @@ export class Traffic {
         .filter((hazard) => hazard.laneId === laneId && offset + hazard.along > 0.1)
         .map((hazard) => offset + hazard.along);
 
-    const light = driver.next && this.lightOfLane.get(driver.next.id);
+    const held = this.heldAtLight(driver, closed) || this.givesWay(driver, hazards, closed);
     const stops = [
       ...ahead(driver.lane.id, -nose),
       ...(driver.next ? ahead(driver.next.id, toLaneEnd) : []),
-      ...(light !== undefined && closed.has(light) ? [toLaneEnd + STANDING_GAP - 1] : []),
+      ...(held ? [toLaneEnd + STANDING_GAP - 1] : []),
     ];
     return Math.min(LOOK_AHEAD, ...stops);
+  }
+
+  private heldAtLight(driver: Driver, closed: Set<number>) {
+    const light = driver.next && this.lightOfLane.get(driver.next.id);
+    return light !== undefined && closed.has(light);
+  }
+
+  /**
+   * Whether a driver must wait before the junction ahead: a vehicle is on a lane that
+   * conflicts with its way through, or another driver free to go is nearer to such a lane.
+   */
+  private givesWay(driver: Driver, hazards: Hazard[], closed: Set<number>) {
+    const conflicting = driver.next && this.conflicts.get(driver.next.id);
+    if (!conflicting || conflicting.size === 0) return false;
+    if (hazards.some((hazard) => hazard.vehicle && conflicting.has(hazard.laneId))) return true;
+
+    const toJunction = this.toLaneEnd(driver);
+    return this.drivers.some((other) => {
+      if (other === driver || !other.next || !conflicting.has(other.next.id)) return false;
+      if (this.heldAtLight(other, closed)) return false;
+      const theirs = this.toLaneEnd(other);
+      return (
+        theirs <= ABOUT_TO_ENTER &&
+        (theirs < toJunction || (theirs === toJunction && other.id < driver.id))
+      );
+    });
+  }
+
+  private toLaneEnd(driver: Driver) {
+    return this.lengthOf(driver.lane) - driver.along;
   }
 
   private spawn(now: number, hazards: Hazard[]) {
@@ -157,11 +198,11 @@ export class Traffic {
     return options[Math.floor(this.random() * options.length)];
   }
 
-  private hazardsFrom(points: Point[]): Hazard[] {
+  private hazardsFrom(points: Point[], vehicle: boolean): Hazard[] {
     return points.flatMap((point) =>
       this.graph.lanes.flatMap((lane) => {
         const { along, aside } = locateOn(lane.centerline, point);
-        return aside <= LANE_HALF_WIDTH ? [{ laneId: lane.id, along: along - 1 }] : [];
+        return aside <= LANE_HALF_WIDTH ? [{ laneId: lane.id, along: along - 1, vehicle }] : [];
       }),
     );
   }
@@ -172,5 +213,5 @@ export class Traffic {
 }
 
 function tailOf(driver: Driver): Hazard {
-  return { laneId: driver.lane.id, along: driver.along - SIZES.car.length / 2 };
+  return { laneId: driver.lane.id, along: driver.along - SIZES.car.length / 2, vehicle: true };
 }

@@ -85,6 +85,8 @@ export type Ride = {
 /** How demanding a shift is: its passengers, and the traffic and pedestrians that come with it. */
 export type ShiftLevel = "quiet" | "busy" | "rush";
 
+export type Takings = { earnings: number; delivered: number };
+
 export type ShiftState = {
   running: boolean;
   level: ShiftLevel;
@@ -98,6 +100,8 @@ export type ShiftState = {
   earnings: number;
   delivered: number;
   missed: number;
+  /** What each taxi has brought in, by the taxi's id. */
+  takings: Record<number, Takings>;
   /** Earnings less what missed passengers cost. */
   score: number;
   /** The best score of a finished shift at this level since the server started. */
@@ -134,6 +138,36 @@ export type Taxi = {
  */
 export type GameTime = { now: number; scale: number };
 
+/** Somebody playing: they drive the taxis they have taken. */
+export type Player = {
+  id: number;
+  name: string;
+  /** A CSS colour their taxis are marked with. */
+  color: string;
+  taxis: number[];
+  /** Whether they have said they are ready for the shift to start. */
+  ready: boolean;
+};
+
+export type PlayerResult = { name: string; color: string } & Takings;
+
+/**
+ * A round of the game, which the city runs: players gather and place their taxis in the
+ * lobby, a countdown leads into the shift, and the results stand until the next lobby.
+ */
+export type RoundState = {
+  phase: "lobby" | "countdown" | "shift" | "results";
+  players: Player[];
+  /** The level the next shift will be played at. */
+  level: ShiftLevel;
+  /** Whether the city moves from phase to phase by itself. */
+  automatic: boolean;
+  /** When the countdown or the showing of results ends, on the game's clock; null when neither is running out. */
+  phaseEndsAt: number | null;
+  /** How the last shift went for each player, best first, with the taxis nobody had taken last. */
+  results: PlayerResult[];
+};
+
 /** What the city is started with. Changing any of it starts the cars again. */
 export type CitySettings = {
   taxis: number;
@@ -158,6 +192,7 @@ export type StreamMessage = {
   city: CityState;
   clock: GameTime;
   taxis: Taxi[];
+  round: RoundState;
   shift: ShiftState;
   objects: WorldObject[];
   footfall: FootfallLevel;

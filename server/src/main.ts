@@ -4,8 +4,10 @@ import { Fleet } from "./car/fleet.ts";
 import { gameClock } from "./clock.ts";
 import { loadConfig, RESTART_EXIT_CODE } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
+import { shiftBeginner } from "./game/beginShift.ts";
 import { Dispatcher } from "./game/dispatcher.ts";
 import { LEVEL_RULES } from "./game/levels.ts";
+import { Round } from "./game/round.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
 import { kerbsideLanes } from "./game/spots.ts";
@@ -23,6 +25,10 @@ import { keepFleetInformed } from "./world/sync.ts";
 import { Traffic } from "./world/traffic.ts";
 import { World } from "./world/world.ts";
 
+/** Real seconds the round's timed steps last, whatever the speed of time. */
+const COUNTDOWN_S = 5;
+const RESULTS_S = 30;
+const WAIT_FOR_UNREADY_S = 120;
 /** Long enough for the pages to be told that the city is starting again. */
 const RESTART_DELAY_MS = 300;
 
@@ -69,6 +75,19 @@ const footfall = new Footfall(
   crossingOnRed(crosswalks, trafficLights, lanelets, signals),
 );
 const lightsAhead = lightsAheadOn(laneGraph, trafficLights);
+const round = new Round(
+  {
+    taxis: () => fleet.taxis.map((taxi) => taxi.id),
+    isPlaced: (taxi) => fleet.car(taxi).state?.localization === "initialized",
+    shift: () => shift.snapshot,
+    beginShift: shiftBeginner(shift, traffic, footfall),
+  },
+  {
+    countdown: COUNTDOWN_S * 1000 * clock.scale,
+    results: RESULTS_S * 1000 * clock.scale,
+    waitForUnready: WAIT_FOR_UNREADY_S * 1000 * clock.scale,
+  },
+);
 const { app, broadcast } = await buildApp({
   city: {
     settings: settingsOf(config),
@@ -83,6 +102,7 @@ const { app, broadcast } = await buildApp({
   clock,
   fleet,
   shift,
+  round,
   dispatcher,
   world,
   footfall,
@@ -116,6 +136,7 @@ const advanceWorld = () => {
   const wanted = fleet.taxis.flatMap(({ car }) => (car.state ? lightsAhead(car.state) : []));
   const shown = signals.advance(now, wanted);
   footfall.tick(now);
+  round.tick(now);
   dispatcher.tick(now);
   world.tick(now);
   traffic.tick(now, shown, world.objects, fleet.positions);

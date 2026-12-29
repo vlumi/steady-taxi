@@ -212,10 +212,16 @@ export class Shift {
 
   private setDown(ride: Ride, now: number) {
     const paid = ride.fare + (this.tips.get(ride.id) ?? 0);
+    const taxi = ride.taxi!;
+    const soFar = this.state.takings[taxi] ?? { earnings: 0, delivered: 0 };
     this.update({
       rides: this.state.rides.filter((other) => other !== ride),
       earnings: this.state.earnings + paid,
       delivered: this.state.delivered + 1,
+      takings: {
+        ...this.state.takings,
+        [taxi]: { earnings: soFar.earnings + paid, delivered: soFar.delivered + 1 },
+      },
     });
     this.announce(now, `Delivered: +${paid.toFixed(2)}`);
   }
@@ -332,6 +338,7 @@ export class Shift {
       earnings: 0,
       delivered: 0,
       missed: 0,
+      takings: {},
       score: 0,
       best: this.best.get(level) ?? null,
       lastEvent: null,

@@ -8,7 +8,9 @@ import { gameClock } from "../clock.ts";
 import { parked } from "../car/carStates.ts";
 import type { Bridge } from "../car/bridge.ts";
 import { Fleet } from "../car/fleet.ts";
+import { shiftBeginner } from "../game/beginShift.ts";
 import { Dispatcher } from "../game/dispatcher.ts";
+import { Round } from "../game/round.ts";
 import { Shift } from "../game/shift.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
@@ -100,12 +102,22 @@ async function appWith(state: CarState | null, supervised = true) {
   const footfall = new Footfall(world, [crossing]);
   const signals = new Signals([]);
   const traffic = new Traffic(laneGraphOf([road]), [], idSource());
+  const round = new Round(
+    {
+      taxis: () => fleet.taxis.map((taxi) => taxi.id),
+      isPlaced: (taxi) => fleet.car(taxi).state?.localization === "initialized",
+      shift: () => shift.snapshot,
+      beginShift: shiftBeginner(shift, traffic, footfall),
+    },
+    { countdown: 5000, results: 30_000, waitForUnready: 120_000 },
+  );
   const restartWith = vi.fn();
   const { app } = await buildApp({
     city: { settings: CITY, startedAt: 1000, restartWith: supervised ? restartWith : undefined },
     clock: gameClock(1),
     fleet,
     shift,
+    round,
     dispatcher,
     world,
     footfall,
@@ -118,7 +130,7 @@ async function appWith(state: CarState | null, supervised = true) {
     recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
     maxSnapDistance: 5,
   });
-  return { app, bridge, shift, dispatcher, world, footfall, signals, traffic, restartWith };
+  return { app, bridge, shift, round, dispatcher, world, footfall, signals, traffic, restartWith };
 }
 
 test("serves stop lines with where their signs stand", async () => {
@@ -275,7 +287,7 @@ test("rejects a click without coordinates", async () => {
 test("a shift is started and ended over HTTP", async () => {
   const { app, shift } = await appWith(parked);
 
-  await app.inject({ method: "POST", url: "/api/shift" });
+  await app.inject({ method: "POST", url: "/api/round/shift" });
   expect(shift.snapshot.running).toBe(true);
   await app.inject({ method: "DELETE", url: "/api/shift" });
   expect(shift.snapshot.running).toBe(false);
@@ -370,7 +382,7 @@ test("a command for a taxi that does not exist is not found", async () => {
 
 test("a placed taxi cannot be moved during a shift, but one not yet placed can be put down", async () => {
   const { app, bridge } = await appWith(parked);
-  await app.inject({ method: "POST", url: "/api/shift" });
+  await app.inject({ method: "POST", url: "/api/round/shift" });
 
   const moved = await app.inject({
     method: "POST",
@@ -383,7 +395,7 @@ test("a placed taxi cannot be moved during a shift, but one not yet placed can b
   expect(bridge.initialize).not.toHaveBeenCalled();
 
   const unplaced = await appWith({ ...parked, localization: "uninitialized" });
-  await unplaced.app.inject({ method: "POST", url: "/api/shift" });
+  await unplaced.app.inject({ method: "POST", url: "/api/round/shift" });
   const put = await unplaced.app.inject({
     method: "POST",
     url: "/api/taxis/1/position",
@@ -392,31 +404,56 @@ test("a placed taxi cannot be moved during a shift, but one not yet placed can b
   expect(put.statusCode).toBe(200);
 });
 
-test("starting a shift at a level sets the traffic and pedestrians that go with it", async () => {
+test("the city starts a shift by hand at the level it has chosen, with that level's traffic", async () => {
   const { app, shift, traffic, footfall } = await appWith(parked);
 
-  const response = await app.inject({
-    method: "POST",
-    url: "/api/shift",
-    payload: { level: "rush" },
-  });
+  await app.inject({ method: "PUT", url: "/api/round/level", payload: { level: "rush" } });
+  const response = await app.inject({ method: "POST", url: "/api/round/shift" });
 
   expect(response.statusCode).toBe(204);
   expect(shift.snapshot).toMatchObject({ running: true, level: "rush" });
   expect(traffic.level).toBe("heavy");
   expect(footfall.level).toBe("many");
+  expect((await app.inject({ method: "POST", url: "/api/round/shift" })).statusCode).toBe(409);
 });
 
 test("an unknown level is refused", async () => {
   const { app } = await appWith(parked);
 
   const response = await app.inject({
-    method: "POST",
-    url: "/api/shift",
+    method: "PUT",
+    url: "/api/round/level",
     payload: { level: "easy" },
   });
 
   expect(response.statusCode).toBe(400);
+});
+
+test("a player joins, takes another taxi, gets ready and leaves over HTTP", async () => {
+  const { app, round } = await appWith(parked);
+  const call = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) =>
+    app.inject({ method, url, payload });
+
+  const joined = await call("POST", "/api/round/players", { name: " Ann " });
+  expect(joined.statusCode).toBe(201);
+  expect(joined.json()).toMatchObject({ id: 1, name: "Ann", taxis: [1] });
+
+  expect((await call("PUT", "/api/round/players/1/ready", { ready: true })).statusCode).toBe(204);
+  expect(round.snapshot.players[0]?.ready).toBe(true);
+  expect((await call("DELETE", "/api/round/players/1/taxis/1")).statusCode).toBe(204);
+  expect((await call("PUT", "/api/round/players/1/taxis/9")).statusCode).toBe(409);
+  expect((await call("PUT", "/api/round/players/7/ready", { ready: true })).statusCode).toBe(404);
+
+  await call("DELETE", "/api/round/players/1");
+  expect(round.snapshot.players).toEqual([]);
+});
+
+test("the city can be told not to run itself, and to go back to the lobby", async () => {
+  const { app, round } = await appWith(parked);
+
+  await app.inject({ method: "PUT", url: "/api/round/automatic", payload: { enabled: false } });
+  expect(round.automatic).toBe(false);
+  expect((await app.inject({ method: "POST", url: "/api/round/lobby" })).statusCode).toBe(204);
 });
 
 test("a taxi is handed to the dispatcher and taken back over HTTP", async () => {

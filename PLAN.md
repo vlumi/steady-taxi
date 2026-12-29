@@ -18,7 +18,9 @@ Over-build first, then try everything and drop what does not work.
 8. **A small fleet.** _Done._ Two or three taxis, each in its own container with its own ROS domain ID, and a choice of who takes each ride.
 9. **Record and replay.** _Done._ Save a session to a file, and a static viewer that plays it back without a simulator, so runs can be shown on a web page.
 10. **Quick enough to play.** _Done._ Patience and fares that follow the drive to the pickup, shorter light cycles that favour the taxis, speed limits raised to 50 km/h with brisker acceleration and cornering, and `TIME_SCALE` to run everything faster than real time.
-11. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+11. **A believable world.** _Done._ Pedestrians wait behind the kerb for a red that will last them across; traffic takes turns at junctions and merges; `ADDED_CROSSINGS` chooses which junctions get an added crossing; stop lines and speed limits are marked on the map.
+12. **A shift that is a game.** _Done._ Shifts of a fixed length with a score and a best score, three levels, no moving a taxi during a shift, a dispatcher that can drive any taxi, passengers in a hurry and ones who mind the side of the road.
+13. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -26,20 +28,15 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A believable world.**
-   - Pedestrians wait for the lights at junctions that have them. With a crossing at every junction they now walk out on red everywhere.
-   - Traffic cars give way to each other at junctions without lights instead of passing through one another.
-   - A setting for the added crossings: all, only at junctions without lights, or none.
-2. **A shift that is a game.**
-   - No placing a taxi during a shift: moving one with a passenger aboard is a free teleport.
-   - A shift of fixed length with a final score, and levels that set patience, request rate, traffic and pedestrians together.
-   - A dispatcher: taxis nobody is commanding take the nearest waiting ride by themselves.
-   - Ride variety: hurried passengers who pay more and give up sooner, and ones who want a particular side of the road.
-3. **A real place** (step 11 above), and what a wider range of maps needs:
+1. **A real place** (step 13 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
-4. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
-5. **Polish.**
+2. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
+3. **Polish.**
+   - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
+   - A taxi stuck during a shift, at a dead end or after an emergency stop, cannot be rescued without ending the shift.
+   - Traffic cars still overlap now and then where one follows another over the map's very short lanes, and they take no notice of stop lines.
+   - Not yet seen working, only tested: two dispatched taxis sharing out passengers, a kerb-side drop-off and its arrow, and a drive with `ADDED_CROSSINGS` other than `all`.
    - The arrival estimate runs 15–20% short, and still reckons with the turn speeds from before the tuning.
    - A taxi that Autoware has stopped in an emergency stays where it is with its route set and nothing on the page says why. It happens when the machine is too busy for Autoware's watchdogs; the server could notice and set it off again.
    - Whether `TIME_SCALE=2` should be the default, once it has been played with on more than one machine.
@@ -99,6 +96,12 @@ Found on 2026-12-29:
 - One car uses about 1.7 cores at real time, 4.5 to 5 at twice the rate and 6.3 at three times.
 - The lights no longer cost a taxi much: asked for 150 m ahead, with 4 s of least green for the other street, every light on a three-light trip was green on arrival. The old fixed cycle happened to cost nothing on that trip either, so the gain is not measured, only seen.
 - When the machine is overloaded by other work, Autoware's watchdogs time out (`/planning/trajectory topic is timeout`, `system_emergency heartbeat is timeout`), the MRM handler makes an emergency stop, and the taxi can stay stopped with its route set until it is placed again.
+
+- A pedestrian standing 3 m behind the kerb of a crossing does not slow the taxi: it reports `crosswalk` as approaching and drives through at the same speed. So pedestrians can wait in plain sight for their light.
+- Each of the sample map's ten lights holds back the traffic over exactly one crossing: the one where a lane governed by the light starts.
+- Lanes through a junction can lead into one another (six of the sample map's 114 do). Treating such a pair as conflicting jams the whole map within minutes, each car waiting for itself.
+- Twenty minutes of heavy traffic with the give-way rules: two cars within 2 m of each other 1.1% of the time with the lights on and 0.5% with them off, down from 11.7% and 5.6%, with as many cars getting through.
+- A route set through the AD API is not "set" at once: setting off straight after `set_route_points` is refused, so the dispatcher sets off on the next state that shows the route.
 
 ## Constraints
 

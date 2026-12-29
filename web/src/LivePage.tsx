@@ -64,6 +64,7 @@ export function LivePage() {
     <main data-theme={view.night ? "night" : "day"}>
       {roadMap && (
         <Scene
+          key={city.startedAt}
           roadMap={roadMap}
           message={message}
           now={clock.now}

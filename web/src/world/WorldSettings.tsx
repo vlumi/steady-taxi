@@ -6,11 +6,13 @@ type Props = {
   traffic: TrafficLevel;
   footfall: FootfallLevel;
   signalsEnabled: boolean;
+  /** Whether the map has any traffic lights to switch. */
+  hasLights: boolean;
   run: (action: () => Promise<void>) => void;
 };
 
 /** What goes on around the taxi of its own accord. */
-export function WorldSettings({ traffic, footfall, signalsEnabled, run }: Props) {
+export function WorldSettings({ traffic, footfall, signalsEnabled, hasLights, run }: Props) {
   return (
     <>
       <ChoiceRow
@@ -33,15 +35,17 @@ export function WorldSettings({ traffic, footfall, signalsEnabled, run }: Props)
         chosen={footfall}
         onChoose={(level) => run(() => setFootfall(level))}
       />
-      <ChoiceRow
-        title="Traffic lights"
-        options={[
-          { value: true, label: "Working" },
-          { value: false, label: "Switched off" },
-        ]}
-        chosen={signalsEnabled}
-        onChoose={(enabled) => run(() => setSignalsEnabled(enabled))}
-      />
+      {hasLights && (
+        <ChoiceRow
+          title="Traffic lights"
+          options={[
+            { value: true, label: "Working" },
+            { value: false, label: "Switched off" },
+          ]}
+          chosen={signalsEnabled}
+          onChoose={(enabled) => run(() => setSignalsEnabled(enabled))}
+        />
+      )}
     </>
   );
 }

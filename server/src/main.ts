@@ -4,6 +4,7 @@ import { Fleet } from "./car/fleet.ts";
 import { gameClock } from "./clock.ts";
 import { loadConfig } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
+import { LEVEL_RULES } from "./game/levels.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
 import { kerbsideLanes } from "./game/spots.ts";
@@ -41,8 +42,10 @@ const clock = gameClock(config.timeScale);
 const nextId = idSource();
 const fleet = new Fleet(config.bridgeUrls.map(connectBridge), nextId);
 const laneGraph = laneGraphOf(lanelets);
-const shift = new Shift(kerbsideLanes(roundTripLanes(laneGraph)), (from, to) =>
-  drivingDistance(laneGraph, from, to),
+const shift = new Shift(
+  kerbsideLanes(roundTripLanes(laneGraph)),
+  (from, to) => drivingDistance(laneGraph, from, to),
+  LEVEL_RULES,
 );
 const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);

@@ -75,8 +75,14 @@ export type Ride = {
   fare: number;
 };
 
+/** How demanding a shift is: its passengers, and the traffic and pedestrians that come with it. */
+export type ShiftLevel = "quiet" | "busy" | "rush";
+
 export type ShiftState = {
   running: boolean;
+  level: ShiftLevel;
+  /** When the running shift ends, in milliseconds since the epoch. */
+  endsAt: number | null;
   /** Metres from a zone's centre within which the taxi may stop to serve it. */
   zoneRadius: number;
   /** The taxis a passenger is getting in or out of, whose doors should be open. */
@@ -85,6 +91,10 @@ export type ShiftState = {
   earnings: number;
   delivered: number;
   missed: number;
+  /** Earnings less what missed passengers cost. */
+  score: number;
+  /** The best score of a finished shift at this level since the server started. */
+  best: number | null;
   /** The latest thing that happened, for the page to announce. */
   lastEvent: { at: number; text: string } | null;
 };

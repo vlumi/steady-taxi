@@ -371,3 +371,30 @@ test("a placed taxi cannot be moved during a shift, but one not yet placed can b
   });
   expect(put.statusCode).toBe(200);
 });
+
+test("starting a shift at a level sets the traffic and pedestrians that go with it", async () => {
+  const { app, shift, traffic, footfall } = await appWith(parked);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/shift",
+    payload: { level: "rush" },
+  });
+
+  expect(response.statusCode).toBe(204);
+  expect(shift.snapshot).toMatchObject({ running: true, level: "rush" });
+  expect(traffic.level).toBe("heavy");
+  expect(footfall.level).toBe("many");
+});
+
+test("an unknown level is refused", async () => {
+  const { app } = await appWith(parked);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/shift",
+    payload: { level: "easy" },
+  });
+
+  expect(response.statusCode).toBe(400);
+});

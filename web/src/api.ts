@@ -4,6 +4,7 @@ import type {
   Point,
   Pose,
   RoadMap,
+  ShiftLevel,
   ShiftState,
   StreamMessage,
   TrafficLevel,
@@ -36,7 +37,12 @@ export const clearObjects = () => command("DELETE", "/api/world/objects");
 export const go = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
 export const stop = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
 export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);
-export const startShift = () => command("POST", "/api/shift");
+export const startShift = (level: ShiftLevel) =>
+  request("/api/shift", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ level }),
+  });
 export const endShift = () => command("DELETE", "/api/shift");
 export const startRecording = () => command("POST", "/api/recording");
 export const stopRecording = () => command("DELETE", "/api/recording");
@@ -79,14 +85,18 @@ async function request(path: string, init: RequestInit) {
 }
 
 const RECONNECT_DELAY_MS = 1000;
-const NO_SHIFT: ShiftState = {
+export const NO_SHIFT: ShiftState = {
   running: false,
+  level: "busy",
+  endsAt: null,
   zoneRadius: 0,
   boarding: [],
   rides: [],
   earnings: 0,
   delivered: 0,
   missed: 0,
+  score: 0,
+  best: null,
   lastEvent: null,
 };
 const DISCONNECTED: StreamMessage = {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NO_SHIFT } from "../api.ts";
 import { ChoiceRow } from "../controls/ChoiceRow.tsx";
 import { StatusList } from "../controls/StatusList.tsx";
 import { Scene } from "../Scene.tsx";
@@ -18,7 +19,7 @@ export function ReplayPage({ address }: { address: string }) {
   const { frame, map } = replay;
   const [selected, setSelected] = useState(1);
   const taxi = frame?.taxis.find((other) => other.id === selected) ?? frame?.taxis[0];
-  useSounds(view.sound && replay.playing, taxi?.car ?? null, frame?.shift ?? IDLE);
+  useSounds(view.sound && replay.playing, taxi?.car ?? null, frame?.shift ?? NO_SHIFT);
 
   return (
     <main data-theme={view.night ? "night" : "day"}>
@@ -87,14 +88,3 @@ export function ReplayPage({ address }: { address: string }) {
     </main>
   );
 }
-
-const IDLE = {
-  running: false,
-  zoneRadius: 0,
-  boarding: [],
-  rides: [],
-  earnings: 0,
-  delivered: 0,
-  missed: 0,
-  lastEvent: null,
-};

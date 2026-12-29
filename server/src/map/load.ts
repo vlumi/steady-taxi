@@ -5,6 +5,7 @@ import { junctionCrosswalks } from "./junctionCrosswalks.ts";
 import { roadLaneletsOf, type RoadLanelet } from "./lanelet2.ts";
 import { readRelations } from "./osm.ts";
 import { firstCoordinate, highestId, withCrosswalks } from "./osmCrosswalks.ts";
+import { AS_MAPPED, withSpeedLimits, type SpeedLimits } from "./osmSpeedLimits.ts";
 import { mgrsProjector, unprojectorNear } from "./projection.ts";
 import { trafficLightsOf, type TrafficLight } from "./trafficLights.ts";
 
@@ -15,9 +16,12 @@ export type MapData = {
   trafficLights: TrafficLight[];
 };
 
-/** Loads an Autoware map directory: lanelet2_map.osm plus map_projector_info.yaml. */
-export async function loadMap(mapPath: string): Promise<MapData> {
-  const { lanelets, crosswalks, added, relations } = await read(mapPath);
+/**
+ * Loads an Autoware map directory: lanelet2_map.osm plus map_projector_info.yaml.
+ * The lanes' speed limits are the map's own, raised as asked.
+ */
+export async function loadMap(mapPath: string, speedLimits = AS_MAPPED): Promise<MapData> {
+  const { lanelets, crosswalks, added, relations } = await read(mapPath, speedLimits);
   return {
     lanelets,
     crosswalks: [...crosswalks, ...added],
@@ -25,13 +29,16 @@ export async function loadMap(mapPath: string): Promise<MapData> {
   };
 }
 
-/** The map's Lanelet2 file as the cars should load it: with the added crossings in it. */
-export async function carLaneletMap(mapPath: string) {
-  const { xml, project, added } = await read(mapPath);
+/**
+ * The map's Lanelet2 file as the cars should load it: with the speed limits raised
+ * and the added crossings in it.
+ */
+export async function carLaneletMap(mapPath: string, speedLimits = AS_MAPPED) {
+  const { xml, project, added } = await read(mapPath, speedLimits);
   return withCrosswalks(xml, added, unprojectorNear(project, firstCoordinate(xml)));
 }
 
-async function read(mapPath: string) {
+async function read(mapPath: string, speedLimits: SpeedLimits) {
   const projectorInfo = await readFile(join(mapPath, "map_projector_info.yaml"), "utf8");
   const projectorType = yamlValue(projectorInfo, "projector_type");
   if (projectorType !== "MGRS") {
@@ -40,7 +47,10 @@ async function read(mapPath: string) {
   const grid = yamlValue(projectorInfo, "mgrs_grid");
   if (!grid) throw new Error("map_projector_info.yaml has no mgrs_grid");
 
-  const xml = await readFile(join(mapPath, "lanelet2_map.osm"), "utf8");
+  const xml = withSpeedLimits(
+    await readFile(join(mapPath, "lanelet2_map.osm"), "utf8"),
+    speedLimits,
+  );
   const project = mgrsProjector(grid);
   const relations = readRelations(xml, project);
   const lanelets = roadLaneletsOf(relations);

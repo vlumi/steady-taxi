@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { SpeedLimits } from "./map/osmSpeedLimits.ts";
 
 export type Config = {
   port: number;
@@ -8,6 +9,8 @@ export type Config = {
   /** One bridge per taxi. */
   bridgeUrls: string[];
   mapPath: string;
+  /** How the map's speed limits are raised, for the taxis and the traffic alike. */
+  speedLimits: SpeedLimits;
   webRoot: string;
   maxSnapDistance: number;
   worldSyncMs: number;
@@ -29,6 +32,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         (_, i) => `http://127.0.0.1:${FIRST_BRIDGE_PORT + i}`,
       ),
     mapPath: env.MAP_PATH ?? join(homedir(), "autoware_data/maps/sample-map-planning"),
+    speedLimits: {
+      factor: Number(env.SPEED_LIMIT_FACTOR ?? 1.67),
+      atLeast: Number(env.SPEED_LIMIT_FLOOR ?? 30),
+    },
     webRoot: env.WEB_ROOT ?? join(import.meta.dirname, "../../web/dist"),
     maxSnapDistance: Number(env.MAX_SNAP_DISTANCE ?? 10),
     worldSyncMs: Number(env.WORLD_SYNC_MS ?? 200),

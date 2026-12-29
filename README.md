@@ -48,15 +48,17 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 
 ## Settings
 
-| Variable            | Default                                    | Meaning                                                    |
-| ------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `PORT`, `HOST`      | `3000`, `127.0.0.1`                        | Where the web app listens                                  |
-| `MAP_PATH`          | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app            |
-| `TAXIS`             | `1`                                        | How many taxis to start and serve                          |
-| `BRIDGE_URLS`       | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere |
-| `MAX_SNAP_DISTANCE` | `10`                                       | How far, in metres, a click may be from a lane             |
-| `RECORDINGS_DIR`    | `recordings`                               | Where recordings are written                               |
-| `LOG_LEVEL`         | `info`                                     | Log level of the web app                                   |
+| Variable             | Default                                    | Meaning                                                    |
+| -------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| `PORT`, `HOST`       | `3000`, `127.0.0.1`                        | Where the web app listens                                  |
+| `MAP_PATH`           | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app            |
+| `TAXIS`              | `1`                                        | How many taxis to start and serve                          |
+| `SPEED_LIMIT_FACTOR` | `1.67`                                     | What the map's speed limits are multiplied by              |
+| `SPEED_LIMIT_FLOOR`  | `30`                                       | The lowest speed limit, in km/h, any lane is left with     |
+| `BRIDGE_URLS`        | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere |
+| `MAX_SNAP_DISTANCE`  | `10`                                       | How far, in metres, a click may be from a lane             |
+| `RECORDINGS_DIR`     | `recordings`                               | Where recordings are written                               |
+| `LOG_LEVEL`          | `info`                                     | Log level of the web app                                   |
 
 ## Layout
 

@@ -20,10 +20,11 @@ import { World } from "./world/world.ts";
 const config = loadConfig();
 const log = pino({ level: config.logLevel });
 
-const { lanelets, crosswalks, trafficLights } = await loadMap(config.mapPath);
+const { lanelets, crosswalks, trafficLights } = await loadMap(config.mapPath, config.speedLimits);
 log.info(
   {
     mapPath: config.mapPath,
+    speedLimits: config.speedLimits,
     lanelets: lanelets.length,
     crosswalks: crosswalks.length,
     trafficLights: trafficLights.length,

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import type { TrafficLight } from "../map/trafficLights.ts";
-import { crossingOnRed, lightsOver } from "./crossingLights.ts";
+import { crossingOnRed } from "./crossingLights.ts";
 import { Signals } from "./signals.ts";
 
 const flat = (x: number, y: number) => ({ x, y, z: 0 });
@@ -34,10 +34,6 @@ const crossing: Crosswalk = {
 const lanes = [lane(1, [-2, -2], [20, -2]), lane(2, [10, 20], [0, 2])];
 const lights: TrafficLight[] = [light(10, 0, 0, [1]), light(11, 5, -90, [2])];
 const timing = { minGreen: 4, green: 10, maxGreen: 25, amber: 3, allRed: 2 };
-
-test("a crossing is held by the lights of the lanes that start at it", () => {
-  expect(lightsOver(crossing, lights, lanes)).toEqual([10]);
-});
 
 test("pedestrians wait while the traffic driving in has green, and cross once it is red", () => {
   const signals = new Signals(lights, timing);

@@ -1,11 +1,12 @@
 #!/bin/sh
-# Downloads Autoware's sample map into ~/autoware_data/maps/sample-map-planning,
-# from the address and with the checksum of Autoware's demo_artifacts Ansible role.
+# Downloads Autoware's sample map into the maps directory (~/autoware_data/maps unless
+# MAPS_DIR says otherwise), from the address and with the checksum of Autoware's
+# demo_artifacts Ansible role.
 set -eu
 
 url=https://autoware-files.s3.us-west-2.amazonaws.com/maps/demos/sample-map-planning.zip
 sha256=5536fce7bb8db7688fdf94ec004118b898637ad0d5b6175108b10989dd6e93b9
-maps="${HOME}/autoware_data/maps"
+maps="${MAPS_DIR:-${HOME}/autoware_data/maps}"
 archive="${maps}/sample-map-planning.zip"
 
 mkdir -p "$maps"

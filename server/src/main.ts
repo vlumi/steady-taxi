@@ -13,6 +13,7 @@ import { buildApp } from "./http/app.ts";
 import { kerbsideLanes } from "./game/spots.ts";
 import { drivingDistance } from "./map/drivingDistance.ts";
 import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
+import { listMaps } from "./map/library.ts";
 import { loadMap } from "./map/load.ts";
 import { lanePosesNear } from "./map/snap.ts";
 import { crossingOnRed } from "./world/crossingLights.ts";
@@ -114,6 +115,7 @@ const { app, broadcast } = await buildApp({
   city: {
     settings: settingsOf(config),
     startedAt: Date.now(),
+    maps: () => listMaps(config.mapsDir),
     restartWith: config.supervised
       ? (settings) => {
           saveSettings(config.settingsFile, { start: settings });

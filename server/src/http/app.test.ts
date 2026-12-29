@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CarState } from "@steady-taxi/protocol";
+import type { CarState, MapInfo } from "@steady-taxi/protocol";
 import { pino } from "pino";
 import { expect, test, vi } from "vitest";
 import { gameClock } from "../clock.ts";
@@ -68,7 +68,12 @@ const crossing: Crosswalk = {
   ],
 };
 
+const MAPS: MapInfo[] = [
+  { name: "sample-map-planning", title: "Sample", present: true, problems: [] },
+  { name: "broken", title: "Broken", present: true, problems: ["no lanes"] },
+];
 const CITY = {
+  map: "sample-map-planning",
   taxis: 1,
   timeScale: 1,
   speedLimitFactor: 1.67,
@@ -113,7 +118,12 @@ async function appWith(state: CarState | null, supervised = true) {
   );
   const restartWith = vi.fn();
   const { app } = await buildApp({
-    city: { settings: CITY, startedAt: 1000, restartWith: supervised ? restartWith : undefined },
+    city: {
+      settings: CITY,
+      startedAt: 1000,
+      maps: async () => MAPS,
+      restartWith: supervised ? restartWith : undefined,
+    },
     clock: gameClock(1),
     fleet,
     shift,
@@ -480,6 +490,20 @@ test("changed city settings are handed on to start the city again", async () => 
 
   expect(response.statusCode).toBe(202);
   expect(restartWith).toHaveBeenCalledWith(settings);
+});
+
+test("the library of maps is served, and a map that is not in it or has problems is not started on", async () => {
+  const { app, restartWith } = await appWith(parked);
+  const put = (map: string) =>
+    app.inject({ method: "PUT", url: "/api/city/settings", payload: { ...CITY, map } });
+
+  expect((await app.inject({ method: "GET", url: "/api/maps" })).json()).toEqual(MAPS);
+  expect((await put("nowhere")).json()).toEqual({ error: "there is no map called nowhere" });
+  expect((await put("broken")).json()).toEqual({
+    error: "Broken cannot be played on: no lanes",
+  });
+  expect((await put("../etc")).statusCode).toBe(400);
+  expect(restartWith).not.toHaveBeenCalled();
 });
 
 test("city settings out of range are refused", async () => {

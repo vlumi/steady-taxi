@@ -39,6 +39,12 @@ export function Scene({
   children,
 }: Props) {
   const { taxis, shift, objects, signals } = message;
+  // Recordings made before rounds have no players in them.
+  const colorOf = new Map(
+    (message.round?.players ?? []).flatMap((player) =>
+      player.taxis.map((taxi) => [taxi, player.color] as const),
+    ),
+  );
   const placed = taxis.filter(isPlaced);
   const chosen = placed.find((taxi) => taxi.id === selected);
   const trail = useTrail(chosen?.car.pose ?? null);
@@ -78,6 +84,7 @@ export function Scene({
           forHire={!carrying.has(id)}
           headlights={night}
           label={taxis.length > 1 ? id : undefined}
+          color={colorOf.get(id)}
         />
       ))}
       {children}

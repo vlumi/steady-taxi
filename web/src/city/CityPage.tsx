@@ -2,6 +2,9 @@ import { useState } from "react";
 import { startRecording, stopRecording, useRoadMap, useStream } from "../api.ts";
 import { summaryOf } from "../controls/StatusList.tsx";
 import { RecordingLinks } from "../replay/RecordingLinks.tsx";
+import { phaseSecondsLeft } from "../round/phase.ts";
+import { RoundControls } from "../round/RoundControls.tsx";
+import { Scoreboard } from "../round/Scoreboard.tsx";
 import { Scene } from "../Scene.tsx";
 import { ShiftPanel } from "../shift/ShiftPanel.tsx";
 import { useViewSwitches } from "../view/useViewSwitches.ts";
@@ -16,7 +19,7 @@ export function CityPage() {
   const [error, setError] = useState<string | null>(null);
   const view = useViewSwitches();
   const message = useStream();
-  const { city, clock, taxis, shift, footfall, signals, traffic, recording } = message;
+  const { city, clock, taxis, round, shift, footfall, signals, traffic, recording } = message;
   const roadMap = useRoadMap(city.startedAt);
   const connected = city.startedAt !== 0;
 
@@ -59,6 +62,11 @@ export function CityPage() {
                 </div>
               ))}
             </dl>
+            <RoundControls
+              round={round}
+              secondsLeft={phaseSecondsLeft(round, clock.now, clock.scale)}
+              run={run}
+            />
             <WorldSettings
               traffic={traffic}
               footfall={footfall}
@@ -85,7 +93,11 @@ export function CityPage() {
           <a href={location.pathname}>Drive a taxi</a>
         </p>
       </aside>
-      {connected && <ShiftPanel shift={shift} run={run} now={clock.now} timeScale={clock.scale} />}
+      {connected && (
+        <ShiftPanel shift={shift} now={clock.now} timeScale={clock.scale}>
+          <Scoreboard round={round} shift={shift} />
+        </ShiftPanel>
+      )}
       <ViewControls
         toggles={[
           ...view.toggles(false),

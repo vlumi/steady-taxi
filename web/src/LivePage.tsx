@@ -6,6 +6,10 @@ import { TOOLS, type Tool } from "./controls/tools.ts";
 import { GoalMarker, WaypointMarker } from "./map/markers.tsx";
 import { useLanePreview } from "./map/useLanePreview.ts";
 import { RecordingLinks } from "./replay/RecordingLinks.tsx";
+import { phaseSecondsLeft } from "./round/phase.ts";
+import { JoinForm, PlayerPanel } from "./round/PlayerPanel.tsx";
+import { Scoreboard } from "./round/Scoreboard.tsx";
+import { usePlayer } from "./round/usePlayer.ts";
 import { Scene } from "./Scene.tsx";
 import { ShiftPanel } from "./shift/ShiftPanel.tsx";
 import { useSounds } from "./sound/useSounds.ts";
@@ -22,9 +26,12 @@ export function LivePage() {
   const [selected, setSelected] = useState(1);
   const view = useViewSwitches();
   const message = useStream();
-  const { city, clock, taxis, shift, objects, recording } = message;
+  const { city, clock, taxis, round, shift, objects, recording } = message;
+  const { player, lastName, join, leave } = usePlayer(round, city);
+  const mine = taxis.filter((other) => player?.taxis.includes(other.id));
+  const secondsLeft = phaseSecondsLeft(round, clock.now, clock.scale);
   const roadMap = useRoadMap(city.startedAt);
-  const taxi = taxis.find((other) => other.id === selected) ?? taxis[0] ?? null;
+  const taxi = mine.find((other) => other.id === selected) ?? mine[0] ?? null;
   const car = taxi?.car ?? null;
   const plan = taxi?.plan ?? null;
 
@@ -71,8 +78,22 @@ export function LivePage() {
         </Scene>
       )}
       <ControlPanel
-        fleet={taxis.map((other) => other.id)}
+        fleet={mine.map((other) => other.id)}
         taxi={taxi}
+        lobby={
+          player ? (
+            <PlayerPanel
+              player={player}
+              round={round}
+              taxis={taxis}
+              secondsLeft={secondsLeft}
+              leave={leave}
+              run={run}
+            />
+          ) : (
+            city.startedAt !== 0 && <JoinForm lastName={lastName} join={join} run={run} />
+          )
+        }
         timeScale={clock.scale}
         shiftRunning={shift.running}
         onPickTaxi={setSelected}
@@ -84,7 +105,9 @@ export function LivePage() {
       >
         <RecordingLinks recording={recording} />
       </ControlPanel>
-      {car && <ShiftPanel shift={shift} run={run} now={clock.now} timeScale={clock.scale} />}
+      <ShiftPanel shift={shift} now={clock.now} timeScale={clock.scale}>
+        <Scoreboard round={round} shift={shift} />
+      </ShiftPanel>
       <ViewControls
         toggles={[
           ...view.toggles(placed),

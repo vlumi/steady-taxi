@@ -1,5 +1,5 @@
 import type { CarState, Point, Pose, Ride, ShiftState } from "@steady-taxi/protocol";
-import type { RoadPosition } from "../map/drivingDistance.ts";
+import type { RoadPosition } from "../map/roadPosition.ts";
 import { distance, projectOntoSegment } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { randomSpot, randomSpotAwayFrom } from "./spots.ts";

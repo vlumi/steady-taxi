@@ -16,6 +16,7 @@ import { CommandError } from "../car/bridge.ts";
 import { NotReadyError, type Car } from "../car/car.ts";
 import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
+import type { GameClock } from "../clock.ts";
 import type { Shift } from "../game/shift.ts";
 import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
@@ -29,6 +30,7 @@ import type { World } from "../world/world.ts";
 import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
 
 export type AppOptions = {
+  clock: GameClock;
   fleet: Fleet;
   shift: Shift;
   world: World;
@@ -58,6 +60,7 @@ const point = {
 };
 
 export async function buildApp({
+  clock,
   fleet,
   shift,
   world,
@@ -164,8 +167,8 @@ export async function buildApp({
         reply.status(204);
       },
     });
-  onCommand("POST", "/api/shift", async () => shift.start(Date.now()));
-  onCommand("DELETE", "/api/shift", async () => shift.end(Date.now()));
+  onCommand("POST", "/api/shift", async () => shift.start(clock.now()));
+  onCommand("DELETE", "/api/shift", async () => shift.end(clock.now()));
 
   app.post<{ Body: ClickRequest }>("/api/world/cars", { schema: { body: point } }, (request) => {
     const { z, yaw } = lanePoseAt(request.body);
@@ -184,7 +187,7 @@ export async function buildApp({
       const [near, far] = walkAcross(crosswalk, KERB_SET_BACK).toSorted(
         (a, b) => distance(a, request.body) - distance(b, request.body),
       );
-      return world.walk(near!, far!, Date.now());
+      return world.walk(near!, far!, clock.now());
     },
   );
 
@@ -234,7 +237,7 @@ export async function buildApp({
     socket.on("close", () => streams.delete(socket));
   });
   const recorder = new Recorder(recordingsDir, roadMap);
-  onCommand("POST", "/api/recording", () => recorder.start(Date.now()));
+  onCommand("POST", "/api/recording", () => recorder.start(clock.now()));
   onCommand("DELETE", "/api/recording", () => recorder.stop());
   app.get("/api/recordings", () => recorder.list());
   app.get<{ Params: { name: string } }>(
@@ -255,8 +258,9 @@ export async function buildApp({
   );
 
   const broadcast = () => {
-    const now = Date.now();
+    const now = clock.now();
     const message: StreamMessage = {
+      clock: { now, scale: clock.scale },
       taxis: fleet.taxis.map(({ id, car }) => ({
         id,
         car: car.state,

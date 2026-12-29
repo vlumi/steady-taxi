@@ -94,7 +94,14 @@ export type WorldObject = Pose & {
 /** One taxi of the fleet, as the page sees it. */
 export type Taxi = { id: number; car: CarState | null; plan: Plan | null; eta: Eta | null };
 
+/**
+ * The game's clock: its time in milliseconds since the epoch, which every other time in a
+ * message is on, and how many times faster than a real clock it runs.
+ */
+export type GameTime = { now: number; scale: number };
+
 export type StreamMessage = {
+  clock: GameTime;
   taxis: Taxi[];
   shift: ShiftState;
   objects: WorldObject[];

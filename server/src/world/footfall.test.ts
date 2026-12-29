@@ -11,9 +11,9 @@ const crossing: Crosswalk = {
   centerline: [flat(0, 0), flat(0, 8)],
 };
 
-function footfall(level: Footfall["level"], random = () => 0) {
+function footfall(level: Footfall["level"], random = () => 0, mayCross = () => true) {
   const world = new World();
-  const walkers = new Footfall(world, [crossing], random);
+  const walkers = new Footfall(world, [crossing], mayCross, random);
   walkers.level = level;
   return { world, walkers };
 }
@@ -44,4 +44,39 @@ test("pedestrians cross in either direction", () => {
   walkers.tick(0);
 
   expect(world.objects).toMatchObject([{ x: 0, y: 10 }]);
+});
+
+test("a pedestrian who may not cross yet waits behind the kerb, then walks", () => {
+  let open = false;
+  const { world, walkers } = footfall(
+    "many",
+    () => 0,
+    () => open,
+  );
+  walkers.tick(0);
+  world.tick(3000);
+  expect(world.objects).toMatchObject([{ x: 0, y: -2, speed: 0 }]);
+
+  open = true;
+  walkers.tick(3000);
+  world.tick(5000);
+
+  expect(world.objects[0]).toMatchObject({ speed: 1.3 });
+  expect(world.objects[0]?.y).toBeCloseTo(0.6);
+});
+
+test("a waiting pedestrian who has been removed is forgotten", () => {
+  let open = false;
+  const { world, walkers } = footfall(
+    "many",
+    () => 0,
+    () => open,
+  );
+  walkers.tick(0);
+  world.removeNear({ x: 0, y: -2 }, 1);
+
+  open = true;
+  walkers.tick(1000);
+
+  expect(world.objects).toEqual([]);
 });

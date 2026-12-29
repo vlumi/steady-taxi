@@ -10,6 +10,7 @@ import { kerbsideLanes } from "./game/spots.ts";
 import { drivingDistance } from "./map/drivingDistance.ts";
 import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
+import { crossingOnRed } from "./world/crossingLights.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
 import { lightsAheadOn } from "./world/lightsAhead.ts";
@@ -47,8 +48,12 @@ const shift = new Shift(kerbsideLanes(roundTripLanes(laneGraph)), (from, to) =>
 );
 const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);
-const footfall = new Footfall(world, crosswalks);
 const signals = new Signals(trafficLights);
+const footfall = new Footfall(
+  world,
+  crosswalks,
+  crossingOnRed(crosswalks, trafficLights, lanelets, signals),
+);
 const lightsAhead = lightsAheadOn(laneGraph, trafficLights);
 const { app, broadcast } = await buildApp({
   clock,

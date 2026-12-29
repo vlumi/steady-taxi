@@ -21,7 +21,7 @@ import { ParkedCarMarker, PedestrianMarker } from "./world/ObjectMarkers.tsx";
 /** The sandbox itself: the live taxi and the tools that act on it. */
 export function LivePage() {
   const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Tool>("destination");
+  const [picked, setPicked] = useState<Tool>("stop");
   const [pointer, setPointer] = useState<Point | null>(null);
   const [selected, setSelected] = useState(1);
   const view = useViewSwitches();
@@ -40,7 +40,7 @@ export function LivePage() {
     car && TOOLS[picked].unavailable(car, plan, shift.running) === null
       ? picked
       : placed
-        ? "destination"
+        ? "stop"
         : "place";
   const preview = useLanePreview(car ? pointer : null);
   useSounds(view.sound, car, shift);
@@ -56,7 +56,7 @@ export function LivePage() {
     if (!taxi || !car) return;
     run(async () => {
       await TOOLS[tool].click(point, taxi.id);
-      if (tool === "place") setPicked("destination");
+      if (tool === "place") setPicked("stop");
     });
   };
 
@@ -129,7 +129,7 @@ function Preview({ tool, lanePose, pointer }: { tool: Tool; lanePose: Pose; poin
   switch (tool) {
     case "place":
       return <TaxiMarker pose={lanePose} ghost />;
-    case "destination":
+    case "stop":
       return <GoalMarker pose={lanePose} ghost />;
     case "waypoint":
       return <WaypointMarker pose={lanePose} ghost />;

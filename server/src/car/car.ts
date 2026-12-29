@@ -129,3 +129,13 @@ export class Car {
     return this.state;
   }
 }
+
+/** Placed and standing, with no route left to drive. */
+export function isFree(car: CarState) {
+  return (
+    car.localization === "initialized" &&
+    car.pose !== null &&
+    car.motion === "stopped" &&
+    (car.routing === "unset" || car.routing === "arrived")
+  );
+}

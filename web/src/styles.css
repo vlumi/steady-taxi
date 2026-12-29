@@ -175,6 +175,7 @@ main {
   fill: var(--taxi);
 }
 
+.goal text,
 .waypoint text {
   fill: var(--ink);
   font-size: 1.6px;
@@ -556,6 +557,7 @@ main {
 }
 
 main[data-theme="day"] .zone text,
+main[data-theme="day"] .goal text,
 main[data-theme="day"] .waypoint text {
   fill: #1b1b1f;
 }

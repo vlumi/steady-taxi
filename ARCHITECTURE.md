@@ -119,14 +119,13 @@ sequenceDiagram
   participant Bridge
   participant Autoware
 
-  You->>Page: click with "Destination"
+  You->>Page: click with "Next stop"
   Page->>Server: point on the map
-  Server->>Server: snap to the nearest lane,<br/>facing the lane's direction
+  Server->>Server: snap to the nearest lane,<br/>facing the lane's direction,<br/>and add it to the taxi's stops
+  Server->>Server: the taxi stands free:<br/>take its first stop
   Server->>Bridge: set route to that pose
   Bridge->>Autoware: AD API: set route
   Autoware-->>Bridge: route accepted
-  You->>Page: press Go
-  Page->>Server: go
   Server->>Server: wait until Autoware says<br/>autonomous mode is available
   Server->>Bridge: engage
   Bridge->>Autoware: AD API: change to autonomous
@@ -136,7 +135,10 @@ sequenceDiagram
     Server-->>Page: everything to draw
   end
   Autoware-->>Server: route state: arrived
+  Server->>Server: nobody boarding any more:<br/>take the next stop
 ```
+
+The stops still to come are the server's, not Autoware's: Autoware only ever has the route to the one being driven to. A taxi that is held is stopped and given nothing new until it is let go on.
 
 Two details are worth knowing:
 

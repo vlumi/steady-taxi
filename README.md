@@ -29,11 +29,11 @@ Each taxi is a simulator of its own, about 2 GB of memory and one to two process
 The panel says what a click on the map will do, and a faint marker under the pointer shows the exact lane and direction it would use:
 
 - **Place taxi** puts the taxi on a lane, facing the way the lane runs. It works at any time, so a taxi on the wrong lane can be put somewhere else; its route is cleared.
-- **Destination** sets where the taxi should go. It does not move until you press **Go**.
-- **Waypoint** adds a lane the taxi should pass through on the way; waypoints are visited in order.
+- **Next stop** adds a stop. The taxi sets off by itself, and each further click adds a stop after the ones it already has, so a pickup, its drop-off and the next pickup can be clicked one after another. It stands at each stop until whoever is boarding or leaving is done, then goes on. Stops to come are numbered on the map.
+- **Waypoint** adds a lane the taxi should pass through, without stopping, on the way to the stop it is heading for.
 - **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. A pedestrian put on a zebra crossing walks across it. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
-**Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
+**Stop** holds the taxi where it is, with its route and stops kept, until **Resume** lets it go on. **Undo stop** takes back the last stop added, and **Clear all** stops the taxi and forgets its route and stops. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
 
 On the city's page, **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 

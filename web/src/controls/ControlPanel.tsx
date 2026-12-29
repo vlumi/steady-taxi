@@ -12,6 +12,7 @@ type Props = {
   /** The fleet's taxi ids, and the one the panel is about. */
   fleet: number[];
   taxi: Taxi | null;
+  timeScale: number;
   onPickTaxi: (id: number) => void;
   obstacles: number;
   footfall: FootfallLevel;
@@ -27,6 +28,7 @@ type Props = {
 export function ControlPanel({
   fleet,
   taxi,
+  timeScale,
   onPickTaxi,
   obstacles,
   footfall,
@@ -59,7 +61,7 @@ export function ControlPanel({
             </button>
           )}
           <JourneyButtons taxi={taxi.id} car={car} run={run} />
-          <StatusList car={car} eta={taxi.eta} />
+          <StatusList car={car} eta={taxi.eta} timeScale={timeScale} />
           <details>
             <summary>Around the taxi</summary>
             <WorldSettings

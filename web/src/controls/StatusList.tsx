@@ -9,23 +9,26 @@ type Props = {
   eta: Eta | null;
   /** The moment shown, in milliseconds since the epoch; the present unless replaying. */
   now?: number;
+  /** How many times faster than the viewer's clock the journey goes; one when replaying. */
+  timeScale?: number;
 };
 
-export function StatusList({ car, eta, now = Date.now() }: Props) {
+export function StatusList({ car, eta, now = Date.now(), timeScale = 1 }: Props) {
+  const secondsLeft = eta && eta.seconds / timeScale;
   return (
     <dl>
       <dt>Taxi</dt>
       <dd>{summaryOf(car)}</dd>
       <dt>Speed</dt>
       <dd>{car.speed === null ? "–" : `${Math.abs(car.speed * KMH_PER_MS).toFixed(0)} km/h`}</dd>
-      {eta && (
+      {eta && secondsLeft !== null && (
         <>
           <dt>To go</dt>
           <dd>
-            {formatDistance(eta.distance)}, {formatDuration(eta.seconds)}
+            {formatDistance(eta.distance)}, {formatDuration(secondsLeft)}
           </dd>
           <dt>Arrives</dt>
-          <dd>{formatClock(new Date(now + eta.seconds * 1000))}</dd>
+          <dd>{formatClock(new Date(now + secondsLeft * 1000))}</dd>
         </>
       )}
     </dl>

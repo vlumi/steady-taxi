@@ -16,8 +16,8 @@ type Props = {
   night: boolean;
   following: boolean;
   onLetGo: () => void;
-  /** The moment shown, in milliseconds since the epoch; the present unless replaying. */
-  now?: number;
+  /** The moment shown, on the clock the message's times are on. */
+  now: number;
   onClick?: (point: Point) => void;
   onHover?: (point: Point | null) => void;
   children?: ReactNode;
@@ -33,7 +33,7 @@ export function Scene({
   night,
   following,
   onLetGo,
-  now = Date.now(),
+  now,
   onClick = ignore,
   onHover = ignore,
   children,

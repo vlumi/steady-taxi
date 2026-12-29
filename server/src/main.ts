@@ -21,7 +21,10 @@ import { World } from "./world/world.ts";
 const config = loadConfig();
 const log = pino({ level: config.logLevel });
 
-const { lanelets, crosswalks, trafficLights } = await loadMap(config.mapPath, config.speedLimits);
+const { lanelets, crosswalks, trafficLights, stopLines } = await loadMap(
+  config.mapPath,
+  config.speedLimits,
+);
 log.info(
   {
     mapPath: config.mapPath,
@@ -30,6 +33,7 @@ log.info(
     lanelets: lanelets.length,
     crosswalks: crosswalks.length,
     trafficLights: trafficLights.length,
+    stopLines: stopLines.length,
   },
   "map loaded",
 );
@@ -57,6 +61,7 @@ const { app, broadcast } = await buildApp({
   lanelets,
   crosswalks,
   trafficLights,
+  stopLines,
   maxSnapDistance: config.maxSnapDistance,
   recordingsDir: config.recordingsDir,
   webRoot: config.webRoot,

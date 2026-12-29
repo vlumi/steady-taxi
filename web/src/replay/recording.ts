@@ -10,8 +10,10 @@ export function parseRecording(text: string): Recording {
     .map((line) => JSON.parse(line));
   if (!header || !("map" in header))
     throw new Error("not a recording: it does not start with a map");
+  const { map, startedAt } = header as RecordingHeader;
   return {
-    ...(header as RecordingHeader),
+    map: { ...map, stopLines: map.stopLines ?? [] },
+    startedAt,
     frames: frames as RecordingFrame[],
     duration: (frames.at(-1) as RecordingFrame | undefined)?.t ?? 0,
   };

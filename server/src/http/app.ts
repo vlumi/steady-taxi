@@ -22,6 +22,7 @@ import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts"
 import { distance } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { lanePosesNear } from "../map/snap.ts";
+import type { StopLine } from "../map/stopLines.ts";
 import type { TrafficLight } from "../map/trafficLights.ts";
 import { KERB_SET_BACK, type Footfall } from "../world/footfall.ts";
 import type { Signals } from "../world/signals.ts";
@@ -40,6 +41,7 @@ export type AppOptions = {
   lanelets: RoadLanelet[];
   crosswalks: Crosswalk[];
   trafficLights: TrafficLight[];
+  stopLines: StopLine[];
   maxSnapDistance: number;
   recordingsDir: string;
   webRoot?: string;
@@ -47,6 +49,8 @@ export type AppOptions = {
 };
 
 class OffRoadError extends Error {}
+
+const KMH_PER_MS = 3.6;
 
 /** How far, in metres, a click may be from the object it removes. */
 const REMOVAL_REACH = 5;
@@ -70,6 +74,7 @@ export async function buildApp({
   lanelets,
   crosswalks,
   trafficLights,
+  stopLines,
   maxSnapDistance,
   recordingsDir,
   webRoot,
@@ -86,11 +91,20 @@ export async function buildApp({
     right: shape.right.map(flatten),
   });
   const roadMap: RoadMap = {
-    lanelets: lanelets.map((lanelet) => ({ ...outline(lanelet), junction: lanelet.junction })),
+    lanelets: lanelets.map((lanelet) => ({
+      ...outline(lanelet),
+      junction: lanelet.junction,
+      speedLimit: Math.round(lanelet.speedLimit * KMH_PER_MS),
+    })),
     crossings: crosswalks.map(outline),
     trafficLights: trafficLights.map(({ id, stopLine }) => ({
       id,
       stopLine: stopLine.map(flatten),
+    })),
+    stopLines: stopLines.map(({ id, line, sign }) => ({
+      id,
+      line: line.map(flatten),
+      sign: flatten(sign),
     })),
   };
 

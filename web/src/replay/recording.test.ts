@@ -9,7 +9,7 @@ test("a recording is its map, its frames and how long it runs", () => {
 
   const recording = parseRecording(text);
 
-  expect(recording.map).toEqual({ lanelets: [] });
+  expect(recording.map).toEqual({ lanelets: [], stopLines: [] });
   expect(recording.frames.map((frame) => frame.t)).toEqual([0, 250]);
   expect(recording.duration).toBe(250);
   expect(recording.startedAt).toBe(5000);

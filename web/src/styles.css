@@ -40,6 +40,63 @@ main {
   vector-effect: non-scaling-stroke;
 }
 
+.speed-zones {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.stop-lines {
+  pointer-events: none;
+}
+
+.stop-lines polyline {
+  fill: none;
+  stroke: #f4f6f9;
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.stop-lines polygon {
+  fill: #d7263d;
+  stroke: #f4f6f9;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.stop-lines line {
+  stroke: #f4f6f9;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.speed-legend {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  display: flex;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(18 23 31 / 90%);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.speed-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.speed-legend .swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--lane-edge);
+  border-radius: 0.2rem;
+  background: var(--lane);
+}
+
 .route polygon {
   fill: var(--route);
   fill-opacity: 0.35;

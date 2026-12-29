@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { CrossingLayer } from "./CrossingLayer.tsx";
 import { LaneLineLayer, LaneletLayer } from "./LaneletLayer.tsx";
 import { MapScale } from "./scale.ts";
+import { SpeedLegend, SpeedZoneLayer } from "./SpeedZones.tsx";
+import { speedZonesOf } from "./speedZones.ts";
+import { StopLineLayer } from "./StopLineLayer.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { fitTo, panBy, toMap, viewBoxOf, zoomAt, type Viewport } from "./viewport.ts";
 
@@ -73,6 +76,8 @@ export function MapView({
     return roadMap.lanelets.filter((lanelet) => onRoute.has(lanelet.id));
   }, [roadMap, routeLanelets]);
 
+  const speedZones = useMemo(() => speedZonesOf(roadMap.lanelets), [roadMap]);
+
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { last: { x: event.clientX, y: event.clientY }, travelled: 0 };
@@ -104,25 +109,32 @@ export function MapView({
   };
 
   return (
-    <svg
-      ref={ref}
-      className="map"
-      viewBox={view && size ? viewBoxOf(view, size) : undefined}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerLeave={() => onHover(null)}
-    >
-      {view && (
-        <>
-          <LaneletLayer lanelets={roadMap.lanelets} className="lanes" />
-          <LaneLineLayer lanelets={roadMap.lanelets} />
-          <CrossingLayer crossings={roadMap.crossings} />
-          <LaneletLayer lanelets={route} className="route" />
-          <MapScale value={view.metresPerPixel}>{children}</MapScale>
-        </>
-      )}
-    </svg>
+    <>
+      <svg
+        ref={ref}
+        className="map"
+        viewBox={view && size ? viewBoxOf(view, size) : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => onHover(null)}
+      >
+        {view && (
+          <>
+            <LaneletLayer lanelets={roadMap.lanelets} className="lanes" />
+            <SpeedZoneLayer lanelets={roadMap.lanelets} zones={speedZones} />
+            <LaneLineLayer lanelets={roadMap.lanelets} />
+            <CrossingLayer crossings={roadMap.crossings} />
+            <LaneletLayer lanelets={route} className="route" />
+            <MapScale value={view.metresPerPixel}>
+              <StopLineLayer stopLines={roadMap.stopLines} />
+              {children}
+            </MapScale>
+          </>
+        )}
+      </svg>
+      <SpeedLegend zones={speedZones} />
+    </>
   );
 }
 

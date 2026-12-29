@@ -7,6 +7,7 @@ import { readRelations } from "./osm.ts";
 import { firstCoordinate, highestId, withCrosswalks } from "./osmCrosswalks.ts";
 import { AS_MAPPED, withSpeedLimits, type SpeedLimits } from "./osmSpeedLimits.ts";
 import { mgrsProjector, unprojectorNear } from "./projection.ts";
+import { stopLinesOf, type StopLine } from "./stopLines.ts";
 import { trafficLightsOf, type TrafficLight } from "./trafficLights.ts";
 
 export type MapData = {
@@ -14,6 +15,7 @@ export type MapData = {
   /** The map's own crossings and the ones added at its junctions. */
   crosswalks: Crosswalk[];
   trafficLights: TrafficLight[];
+  stopLines: StopLine[];
 };
 
 /**
@@ -26,6 +28,7 @@ export async function loadMap(mapPath: string, speedLimits = AS_MAPPED): Promise
     lanelets,
     crosswalks: [...crosswalks, ...added],
     trafficLights: trafficLightsOf(relations, lanelets),
+    stopLines: stopLinesOf(relations),
   };
 }
 

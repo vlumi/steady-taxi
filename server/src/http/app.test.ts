@@ -12,6 +12,7 @@ import type { Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
 import { laneGraphOf } from "../map/graph.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
+import type { StopLine } from "../map/stopLines.ts";
 import { Footfall } from "../world/footfall.ts";
 import { idSource } from "../world/ids.ts";
 import { Signals } from "../world/signals.ts";
@@ -36,6 +37,15 @@ const road: RoadLanelet = {
   speedLimit: 10,
   turn: "straight",
   junction: false,
+};
+
+const stopLine: StopLine = {
+  id: 30,
+  line: [
+    { x: 10, y: -1.004, z: 2 },
+    { x: 10, y: 1, z: 2 },
+  ],
+  sign: { x: 9, y: -2.5, z: 3 },
 };
 
 const crossing: Crosswalk = {
@@ -84,11 +94,29 @@ async function appWith(state: CarState | null) {
     lanelets: [road],
     crosswalks: [crossing],
     trafficLights: [],
+    stopLines: [stopLine],
     recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
     maxSnapDistance: 5,
   });
   return { app, bridge, shift, world, footfall, signals, traffic };
 }
+
+test("serves stop lines with where their signs stand", async () => {
+  const { app } = await appWith(parked);
+
+  const response = await app.inject({ method: "GET", url: "/api/map" });
+
+  expect(response.json().stopLines).toEqual([
+    {
+      id: 30,
+      line: [
+        { x: 10, y: -1 },
+        { x: 10, y: 1 },
+      ],
+      sign: { x: 9, y: -2.5 },
+    },
+  ]);
+});
 
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
   const { app } = await appWith(parked);
@@ -99,6 +127,7 @@ test("serves lane bounds in two dimensions, rounded to centimetres", async () =>
   expect(response.json().lanelets[0]).toEqual({
     id: 7,
     junction: false,
+    speedLimit: 36,
     left: [
       { x: 0, y: 1 },
       { x: 10, y: 1 },

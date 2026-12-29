@@ -109,6 +109,28 @@ test("taxis wanting both streets leave the cycle as it is", () => {
   expect(colorsAt(signals, 10, [1, 3])[1]).toBe("amber");
 });
 
+test("a red light is sure to stay red while the other street has its least green and clears", () => {
+  const signals = new Signals(crossroads, timing);
+  colorsAt(signals, 0);
+
+  expect(signals.sureRedFor(3)).toBe(4 + 3 + 2);
+  expect(signals.sureRedFor(1)).toBe(0);
+  colorsAt(signals, 6);
+  expect(signals.sureRedFor(3)).toBe(3 + 2);
+  colorsAt(signals, 12);
+  expect(signals.sureRedFor(3)).toBe(3);
+  expect(signals.longestSureRed).toBe(9);
+});
+
+test("with the lights off, or for a light that is not theirs, red lasts for ever", () => {
+  const signals = new Signals(crossroads, timing);
+  colorsAt(signals, 0);
+
+  expect(signals.sureRedFor(99)).toBe(Infinity);
+  signals.enabled = false;
+  expect(signals.sureRedFor(1)).toBe(Infinity);
+});
+
 test("the phase a taxi wants comes next, out of turn", () => {
   const threeWay = [light(1, 0, 0), light(2, 5, 60), light(3, 10, 120)];
   const signals = new Signals(threeWay, timing);

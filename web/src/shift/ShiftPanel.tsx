@@ -1,5 +1,7 @@
-import type { Ride, ShiftState } from "@steady-taxi/protocol";
+import type { Ride, ShiftLevel, ShiftState } from "@steady-taxi/protocol";
+import { useState } from "react";
 import { endShift, startShift } from "../api.ts";
+import { ChoiceRow } from "../controls/ChoiceRow.tsx";
 import { formatDuration } from "../taxi/eta.ts";
 import { patienceLeft, patienceLevel } from "./patience.ts";
 
@@ -15,7 +17,16 @@ type Props = {
   timeScale?: number;
 };
 
+const LEVELS: { value: ShiftLevel; label: string }[] = [
+  { value: "quiet", label: "Quiet" },
+  { value: "busy", label: "Busy" },
+  { value: "rush", label: "Rush" },
+];
+
 export function ShiftPanel({ shift, run, now, timeScale = 1 }: Props) {
+  const [level, setLevel] = useState<ShiftLevel>(shift.level);
+  // Recordings made before shifts were scored have no score in them.
+  const score = shift.score ?? shift.earnings;
   const news =
     shift.lastEvent && now - shift.lastEvent.at < ANNOUNCE_FOR_MS * timeScale
       ? shift.lastEvent.text
@@ -31,6 +42,20 @@ export function ShiftPanel({ shift, run, now, timeScale = 1 }: Props) {
         <dd>{shift.delivered}</dd>
         <dt>Missed</dt>
         <dd>{shift.missed}</dd>
+        <dt>Score</dt>
+        <dd>{score.toFixed(2)}</dd>
+        {shift.best != null && (
+          <>
+            <dt>Best</dt>
+            <dd>{shift.best.toFixed(2)}</dd>
+          </>
+        )}
+        {shift.endsAt != null && (
+          <>
+            <dt>Time left</dt>
+            <dd>{formatDuration(Math.max(0, shift.endsAt - now) / 1000 / timeScale)}</dd>
+          </>
+        )}
       </dl>
       {shift.running ? (
         <>
@@ -51,9 +76,12 @@ export function ShiftPanel({ shift, run, now, timeScale = 1 }: Props) {
         </>
       ) : (
         run && (
-          <button className="primary" onClick={() => run(startShift)}>
-            Start shift
-          </button>
+          <>
+            <ChoiceRow title="Level" options={LEVELS} chosen={level} onChoose={setLevel} />
+            <button className="primary" onClick={() => run(() => startShift(level))}>
+              Start shift
+            </button>
+          </>
         )
       )}
       {news && (

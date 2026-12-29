@@ -4,6 +4,7 @@ import { Fleet } from "./car/fleet.ts";
 import { gameClock } from "./clock.ts";
 import { loadConfig } from "./config.ts";
 import { doorkeeper } from "./game/doors.ts";
+import { Dispatcher } from "./game/dispatcher.ts";
 import { LEVEL_RULES } from "./game/levels.ts";
 import { Shift } from "./game/shift.ts";
 import { buildApp } from "./http/app.ts";
@@ -11,6 +12,7 @@ import { kerbsideLanes } from "./game/spots.ts";
 import { drivingDistance } from "./map/drivingDistance.ts";
 import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
+import { lanePosesNear } from "./map/snap.ts";
 import { crossingOnRed } from "./world/crossingLights.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
@@ -49,6 +51,13 @@ const shift = new Shift(
   (from, to) => drivingDistance(laneGraph, from, to),
   LEVEL_RULES,
 );
+const dispatcher = new Dispatcher(
+  fleet,
+  shift,
+  (point) => lanePosesNear(lanelets, point, config.maxSnapDistance)[0]?.pose,
+  (from, to) => drivingDistance(laneGraph, from, to),
+  log,
+);
 const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);
 const signals = new Signals(trafficLights);
@@ -62,6 +71,7 @@ const { app, broadcast } = await buildApp({
   clock,
   fleet,
   shift,
+  dispatcher,
   world,
   footfall,
   signals,
@@ -94,6 +104,7 @@ const advanceWorld = () => {
   const wanted = fleet.taxis.flatMap(({ car }) => (car.state ? lightsAhead(car.state) : []));
   const shown = signals.advance(now, wanted);
   footfall.tick(now);
+  dispatcher.tick(now);
   world.tick(now);
   traffic.tick(now, shown, world.objects, fleet.positions);
   return { objects: [...world.objects, ...traffic.objects], signals: shown };

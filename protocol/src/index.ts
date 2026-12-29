@@ -112,7 +112,14 @@ export type WorldObject = Pose & {
 };
 
 /** One taxi of the fleet, as the page sees it. */
-export type Taxi = { id: number; car: CarState | null; plan: Plan | null; eta: Eta | null };
+export type Taxi = {
+  id: number;
+  car: CarState | null;
+  plan: Plan | null;
+  eta: Eta | null;
+  /** Whether the dispatcher drives this taxi through a shift. */
+  dispatched: boolean;
+};
 
 /**
  * The game's clock: its time in milliseconds since the epoch, which every other time in a

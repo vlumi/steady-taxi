@@ -23,7 +23,8 @@ Over-build first, then try everything and drop what does not work.
 13. **The city's own page.** _Done._ A page that shows everything and drives no taxi, with the traffic, pedestrians and lights on it, and the settings the cars start with: applying them starts the cars and the server again.
 14. **Rounds run by the city.** _Done._ Players join a lobby from the taxi page, get a colour and a taxi, place it and say they are ready; when all are, a countdown starts the shift, and after it the results stand before the next lobby. The city chooses the level and can take each step by hand.
 15. **A library of maps.** _Done._ Maps are directories in a library, listed and checked by the server and chosen on the city's page; an Autoware map directory dropped in is found by itself. The server draws three of its own: a grid of blocks for left- and for right-hand traffic, and a two-lane loop track.
-16. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+16. **Stops in a row.** _Done._ Each click adds a stop after the ones the taxi already has; it sets off by itself, waits at each stop for boarding to finish and goes on to the next. Stop holds it until Resume.
+17. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -31,7 +32,7 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A real place** (step 16 above), and what a wider range of maps needs:
+1. **A real place** (step 17 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
 2. **More maps, and more of each.**
@@ -130,6 +131,8 @@ Found on 2026-12-29:
 - Lanes with `location=urban`, `one_way=yes`, `subtype=road` and a `speed_limit`, bounded by `line_thin` ways (`virtual` through junctions), with `turn_direction` on the lanes through junctions of three or more arms, are enough to drive a grid of crossroads and T-junctions without lights or right-of-way rules, on the left or on the right. A dashed line tagged `lane_change=yes` between two lanes is enough for a lane change.
 
 - What strands a taxi on a busy machine: while Autoware cannot keep up, the simulated car coasts on and leaves its lane; the emergency stop then leaves it metres off the road, where the planner reports `Ego is out of route` and no command moves it. Freezing the car's container for four seconds mid-drive (`docker pause`) reproduces it every time. Stopping and engaging again does nothing; putting the taxi back at the nearest point of its route and planning again does, and the server now does that by itself after three seconds.
+- With stops queued by the server the taxi goes on 2 s after arriving: three stops in a row, a hold and a resume on the way, and a stop added while it stood at the first, driven without another command. Clearing everything at 30 km/h stops it in 6 s and it stays stopped.
+- One turn of the sample map cannot be driven with the raised speed limits: from lane 115 round to lane 118 the taxi stops for good in the junction lane 10125, 31 m short, with nothing reported as slowing it and `approaching departure` from the motion velocity planner in the car's log. With the lights on or off, as a single destination too.
 
 ## Constraints
 

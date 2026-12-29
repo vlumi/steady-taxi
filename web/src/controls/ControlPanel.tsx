@@ -13,6 +13,7 @@ type Props = {
   fleet: number[];
   taxi: Taxi | null;
   timeScale: number;
+  shiftRunning: boolean;
   onPickTaxi: (id: number) => void;
   obstacles: number;
   footfall: FootfallLevel;
@@ -29,6 +30,7 @@ export function ControlPanel({
   fleet,
   taxi,
   timeScale,
+  shiftRunning,
   onPickTaxi,
   obstacles,
   footfall,
@@ -54,7 +56,13 @@ export function ControlPanel({
               onChoose={(id) => onPickTaxi(Number(id))}
             />
           )}
-          <ToolPicker car={car} plan={taxi.plan} tool={tool} onPick={onPick} />
+          <ToolPicker
+            car={car}
+            plan={taxi.plan}
+            shiftRunning={shiftRunning}
+            tool={tool}
+            onPick={onPick}
+          />
           {obstacles > 0 && (
             <button className="wide" onClick={() => run(clearObjects)}>
               Remove all {obstacles} obstacles

@@ -148,7 +148,12 @@ export async function buildApp({
         return pose;
       },
     );
-  onLaneClick("position", (car, pose) => car.place(pose));
+  onLaneClick("position", async (car, pose) => {
+    if (shift.snapshot.running && car.state?.localization === "initialized") {
+      throw new NotReadyError("a taxi cannot be moved during a shift");
+    }
+    await car.place(pose);
+  });
   onLaneClick("destination", (car, pose) => car.setDestination(pose));
   onLaneClick("waypoints", (car, pose) => car.addWaypoint(pose));
 

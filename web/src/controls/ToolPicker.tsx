@@ -4,11 +4,12 @@ import { TOOL_ROWS, TOOLS, type Tool } from "./tools.ts";
 type Props = {
   car: CarState;
   plan: Plan | null;
+  shiftRunning: boolean;
   tool: Tool;
   onPick: (tool: Tool) => void;
 };
 
-export function ToolPicker({ car, plan, tool, onPick }: Props) {
+export function ToolPicker({ car, plan, shiftRunning, tool, onPick }: Props) {
   return (
     <section>
       <h2>Clicking the map will</h2>
@@ -16,7 +17,7 @@ export function ToolPicker({ car, plan, tool, onPick }: Props) {
         {TOOL_ROWS.map((row) => (
           <div className="tools" key={row.join()}>
             {row.map((name) => {
-              const unavailable = TOOLS[name].unavailable(car, plan);
+              const unavailable = TOOLS[name].unavailable(car, plan, shiftRunning);
               return (
                 <button
                   key={name}

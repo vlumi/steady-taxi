@@ -16,7 +16,7 @@ type ToolSpec = {
   /** Acts at a point; the taxi's tools act on the given taxi. */
   click: (point: Point, taxi: number) => Promise<void>;
   /** Why the tool cannot be used right now, if it cannot. */
-  unavailable: (car: CarState, plan: Plan | null) => string | null;
+  unavailable: (car: CarState, plan: Plan | null, shiftRunning: boolean) => string | null;
 };
 
 const needsPosition = (car: CarState) =>
@@ -27,7 +27,10 @@ export const TOOLS: Record<Tool, ToolSpec> = {
     label: "Place taxi",
     hint: "Click a lane to put the taxi there, facing the way the lane runs. Its route is cleared.",
     click: placeCar,
-    unavailable: () => null,
+    unavailable: (car, _plan, shiftRunning) =>
+      shiftRunning && car.localization === "initialized"
+        ? "A taxi cannot be moved during a shift."
+        : null,
   },
   destination: {
     label: "Destination",

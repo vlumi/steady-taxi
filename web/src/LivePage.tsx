@@ -34,7 +34,7 @@ export function LivePage() {
 
   const placed = car?.localization === "initialized";
   const tool =
-    car && TOOLS[picked].unavailable(car, plan) === null
+    car && TOOLS[picked].unavailable(car, plan, shift.running) === null
       ? picked
       : placed
         ? "destination"
@@ -78,6 +78,7 @@ export function LivePage() {
         fleet={taxis.map((other) => other.id)}
         taxi={taxi}
         timeScale={clock.scale}
+        shiftRunning={shift.running}
         onPickTaxi={setSelected}
         obstacles={objects.filter((object) => object.placed).length}
         footfall={footfall}

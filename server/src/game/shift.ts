@@ -1,10 +1,12 @@
-import type { CarState, Point, Pose, Ride, ShiftState } from "@steady-taxi/protocol";
+import type { CarState, Point, Pose, Ride, ShiftLevel, ShiftState } from "@steady-taxi/protocol";
 import type { RoadPosition } from "../map/roadPosition.ts";
 import { distance, projectOntoSegment } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
 import { randomSpot, randomSpotAwayFrom } from "./spots.ts";
 
 export type ShiftRules = {
+  /** How long a shift lasts. */
+  minutes: number;
   zoneRadius: number;
   /** Seconds a passenger waits beyond the time a taxi needs to reach them. */
   patience: number;
@@ -24,9 +26,12 @@ export type ShiftRules = {
   callOutPerMetre: number;
   /** Share of the fare added as a tip for a pickup with all the patience left. */
   topTip: number;
+  /** Taken off the score for every passenger who gave up. */
+  missedPenalty: number;
 };
 
 export const DEFAULT_RULES: ShiftRules = {
+  minutes: 8,
   zoneRadius: 12,
   patience: 45,
   approachSpeed: 5,
@@ -39,7 +44,15 @@ export const DEFAULT_RULES: ShiftRules = {
   farePerMetre: 0.012,
   callOutPerMetre: 0.004,
   topTip: 0.3,
+  missedPenalty: 2,
 };
+
+/** The same rules at every level. */
+export const everyLevel = (rules: ShiftRules): Record<ShiftLevel, ShiftRules> => ({
+  quiet: rules,
+  busy: rules,
+  rush: rules,
+});
 
 const STANDING_SPEED = 0.1;
 /** The doors stay open this long after a passenger has got in or out. */
@@ -65,32 +78,36 @@ export class Shift {
   private standing = new Map<number, Standing>();
   private poses = new Map<number, Pose>();
   private tips = new Map<number, number>();
+  private best = new Map<ShiftLevel, number>();
+  private rules: ShiftRules;
 
   private readonly lanes: RoadLanelet[];
   private readonly drivingDistance: DrivingDistance;
-  private readonly rules: ShiftRules;
+  private readonly levels: Record<ShiftLevel, ShiftRules>;
   private readonly random: () => number;
 
-  /** Passengers wait and get out beside the given lanes. */
+  /** Passengers wait and get out beside the given lanes; each level has its rules. */
   constructor(
     lanes: RoadLanelet[],
     drivingDistance: DrivingDistance,
-    rules = DEFAULT_RULES,
+    levels: Record<ShiftLevel, ShiftRules> = everyLevel(DEFAULT_RULES),
     random: () => number = Math.random,
   ) {
     this.lanes = lanes;
     this.drivingDistance = drivingDistance;
-    this.rules = rules;
+    this.levels = levels;
+    this.rules = levels.busy;
     this.random = random;
-    this.state = this.idle();
+    this.state = this.idle("busy");
   }
 
   get snapshot(): ShiftState {
     return this.state;
   }
 
-  start(now: number) {
-    this.state = { ...this.idle(), running: true };
+  start(now: number, level: ShiftLevel = "busy") {
+    this.rules = this.levels[level];
+    this.state = { ...this.idle(level), running: true, endsAt: now + this.rules.minutes * 60_000 };
     this.nextRequestAt = now;
     this.standing.clear();
     this.poses.clear();
@@ -98,13 +115,24 @@ export class Shift {
   }
 
   end(now: number) {
-    this.state = { ...this.state, running: false, boarding: [], rides: [] };
-    this.announce(now, `Shift over: ${this.state.delivered} delivered`);
+    if (!this.state.running) return;
+    const { level, score } = this.state;
+    this.best.set(level, Math.max(score, this.best.get(level) ?? -Infinity));
+    this.state = {
+      ...this.state,
+      running: false,
+      endsAt: null,
+      boarding: [],
+      rides: [],
+      best: this.best.get(level)!,
+    };
+    this.announce(now, `Shift over: ${this.state.delivered} delivered, score ${score.toFixed(2)}`);
   }
 
   /** Advances the shift to one taxi's latest state. */
   tick(taxi: number, car: CarState, now: number) {
     if (!this.state.running) return;
+    if (this.state.endsAt !== null && now >= this.state.endsAt) return this.end(now);
     if (car.pose) this.poses.set(taxi, car.pose);
     else this.poses.delete(taxi);
     this.expire(now);
@@ -255,22 +283,27 @@ export class Shift {
   }
 
   private update(changes: Partial<ShiftState>) {
-    this.state = { ...this.state, ...changes };
+    const state = { ...this.state, ...changes };
+    this.state = { ...state, score: state.earnings - state.missed * this.rules.missedPenalty };
   }
 
   private announce(now: number, text: string) {
     this.update({ lastEvent: { at: now, text } });
   }
 
-  private idle(): ShiftState {
+  private idle(level: ShiftLevel): ShiftState {
     return {
       running: false,
+      level,
+      endsAt: null,
       zoneRadius: this.rules.zoneRadius,
       boarding: [],
       rides: [],
       earnings: 0,
       delivered: 0,
       missed: 0,
+      score: 0,
+      best: this.best.get(level) ?? null,
       lastEvent: null,
     };
   }

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { parked } from "../car/carStates.ts";
 import { distance } from "../map/geometry.ts";
 import type { RoadLanelet } from "../map/lanelet2.ts";
-import { DEFAULT_RULES, Shift, type ShiftRules } from "./shift.ts";
+import { DEFAULT_RULES, everyLevel, Shift, type ShiftRules } from "./shift.ts";
 
 const lane = (id: number, y: number): RoadLanelet => ({
   id,
@@ -24,6 +24,7 @@ const SPOT = { x: 25, y: 0 };
 
 const rules: ShiftRules = {
   ...DEFAULT_RULES,
+  minutes: 60,
   zoneRadius: 10,
   patience: 100,
   approachSpeed: Infinity,
@@ -46,7 +47,7 @@ const drivingAt = (x: number, y: number): CarState => ({ ...standingAt(x, y), sp
 const elsewhere = drivingAt(900, 900);
 
 function startedShift() {
-  const shift = new Shift(lanes, distance, rules, () => 0);
+  const shift = new Shift(lanes, distance, everyLevel(rules), () => 0);
   shift.start(0);
   shift.tick(1, elsewhere, 0);
   return shift;
@@ -58,7 +59,7 @@ function stand(shift: Shift, car: CarState, from: number, seconds: number, taxi 
 }
 
 test("nothing happens before the shift starts", () => {
-  const shift = new Shift(lanes, distance, rules, () => 0);
+  const shift = new Shift(lanes, distance, everyLevel(rules), () => 0);
 
   shift.tick(1, elsewhere, 0);
 
@@ -96,7 +97,7 @@ test("a passenger waits longer and pays more the further the nearest taxi has to
   const shift = new Shift(
     lanes,
     distance,
-    { ...rules, approachSpeed: 5, callOutPerMetre: 0.01 },
+    everyLevel({ ...rules, approachSpeed: 5, callOutPerMetre: 0.01 }),
     () => 0,
   );
   shift.start(0);
@@ -116,7 +117,7 @@ test("a taxi with a passenger aboard is reckoned to set them down first", () => 
   const shift = new Shift(
     lanes,
     distance,
-    { ...rules, approachSpeed: 5, minRideDistance: 400 },
+    everyLevel({ ...rules, approachSpeed: 5, minRideDistance: 400 }),
     () => draws[next++ % draws.length]!,
   );
   shift.start(0);
@@ -131,7 +132,7 @@ test("a taxi with no way to the pickup is reckoned to come in a straight line", 
   const shift = new Shift(
     lanes,
     () => Infinity,
-    { ...rules, approachSpeed: 5 },
+    everyLevel({ ...rules, approachSpeed: 5 }),
     () => 0,
   );
   shift.start(0);
@@ -142,7 +143,7 @@ test("a taxi with no way to the pickup is reckoned to come in a straight line", 
 });
 
 test("passengers already waiting make the next one more patient", () => {
-  const shift = new Shift(lanes, distance, { ...rules, queueing: 40 }, () => 0);
+  const shift = new Shift(lanes, distance, everyLevel({ ...rules, queueing: 40 }), () => 0);
   shift.start(0);
   shift.tick(1, elsewhere, 0);
   shift.tick(2, elsewhere, 0);
@@ -217,7 +218,7 @@ test("a full taxi stopping at another pickup is told why nobody boards", () => {
   const draws = [0, 0, 0.5, 0, 0];
   let next = 0;
   const random = () => draws[next++ % draws.length]!;
-  const shift = new Shift(far, distance, { ...rules, minRideDistance: 400 }, random);
+  const shift = new Shift(far, distance, everyLevel({ ...rules, minRideDistance: 400 }), random);
   shift.start(0);
   shift.tick(1, elsewhere, 0);
   shift.tick(1, elsewhere, 30_000);
@@ -257,7 +258,7 @@ test("ending the shift clears the requests and keeps the tally", () => {
   shift.end(70_000);
 
   expect(shift.snapshot).toMatchObject({ running: false, rides: [], delivered: 1 });
-  expect(shift.snapshot.lastEvent?.text).toBe("Shift over: 1 delivered");
+  expect(shift.snapshot.lastEvent?.text).toBe("Shift over: 1 delivered, score 6.25");
 });
 
 test("the doors are wanted open from stopping in a zone until a moment after boarding", () => {
@@ -300,4 +301,49 @@ test("a taxi sets down only its own passenger", () => {
 
   expect(shift.snapshot.delivered).toBe(0);
   expect(shift.snapshot.rides.find((ride) => ride.id === 1)?.taxi).toBe(1);
+});
+
+test("the score is the earnings less a penalty for every passenger missed", () => {
+  const shift = new Shift(lanes, distance, everyLevel({ ...rules, missedPenalty: 3 }), () => 0);
+  shift.start(0);
+  shift.tick(1, elsewhere, 0);
+  stand(shift, standingAt(25, 0), 10_000, 2);
+  stand(shift, standingAt(25, 0), 20_000, 2);
+  expect(shift.snapshot).toMatchObject({ delivered: 1, score: shift.snapshot.earnings });
+
+  shift.tick(1, elsewhere, 30_000);
+  shift.tick(1, elsewhere, 140_000);
+
+  expect(shift.snapshot.missed).toBe(1);
+  expect(shift.snapshot.score).toBeCloseTo(shift.snapshot.earnings - 3);
+});
+
+test("a shift ends by itself when its time is up, and remembers the level's best score", () => {
+  const shift = new Shift(lanes, distance, everyLevel({ ...rules, minutes: 1 }), () => 0);
+  shift.start(0, "quiet");
+  expect(shift.snapshot).toMatchObject({ level: "quiet", endsAt: 60_000, best: null });
+  shift.tick(1, elsewhere, 0);
+  stand(shift, standingAt(25, 0), 10_000, 2);
+  stand(shift, standingAt(25, 0), 20_000, 2);
+  const { score } = shift.snapshot;
+
+  shift.tick(1, elsewhere, 60_000);
+
+  expect(shift.snapshot).toMatchObject({ running: false, endsAt: null, best: score });
+  expect(shift.snapshot.lastEvent?.text).toBe(`Shift over: 1 delivered, score ${score.toFixed(2)}`);
+
+  shift.start(70_000, "quiet");
+  expect(shift.snapshot.best).toBe(score);
+  shift.start(70_000, "rush");
+  expect(shift.snapshot.best).toBeNull();
+});
+
+test("each level plays by its own rules", () => {
+  const levels = { ...everyLevel(rules), rush: { ...rules, patience: 20 } };
+  const shift = new Shift(lanes, distance, levels, () => 0);
+
+  shift.start(0, "rush");
+  shift.tick(1, elsewhere, 0);
+
+  expect(shift.snapshot.rides[0]?.expiresAt).toBe(20_000);
 });

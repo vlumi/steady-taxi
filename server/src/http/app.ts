@@ -8,6 +8,7 @@ import type {
   Point,
   Pose,
   RoadMap,
+  ShiftLevel,
   StreamMessage,
   TrafficLevel,
 } from "@steady-taxi/protocol";
@@ -17,6 +18,7 @@ import { NotReadyError, type Car } from "../car/car.ts";
 import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { GameClock } from "../clock.ts";
+import { LEVELS } from "../game/levels.ts";
 import type { Shift } from "../game/shift.ts";
 import { crosswalkNear, walkAcross, type Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
@@ -186,7 +188,25 @@ export async function buildApp({
         reply.status(204);
       },
     });
-  onCommand("POST", "/api/shift", async () => shift.start(clock.now()));
+  app.post<{ Body?: { level?: ShiftLevel } }>(
+    "/api/shift",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          properties: { level: { enum: ["quiet", "busy", "rush"] } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const level = request.body?.level ?? "busy";
+      traffic.level = LEVELS[level].traffic;
+      footfall.level = LEVELS[level].footfall;
+      shift.start(clock.now(), level);
+      request.log.info({ level }, "shift started");
+      reply.status(204);
+    },
+  );
   onCommand("DELETE", "/api/shift", async () => shift.end(clock.now()));
 
   app.post<{ Body: ClickRequest }>("/api/world/cars", { schema: { body: point } }, (request) => {

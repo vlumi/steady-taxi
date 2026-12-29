@@ -15,11 +15,16 @@ npm install
 npm start
 ```
 
-This starts the car, waits until its Autoware stack answers, builds the page and serves it at <http://127.0.0.1:3000>. `npm stop` shuts the car down.
+This builds the page, starts the car, waits until its Autoware stack answers and serves the page at <http://127.0.0.1:3000>. `npm stop` shuts every car down.
 
-`TAXIS=2 npm start` runs two taxis (and `TAXIS=2 npm stop` stops them). Each is a simulator of its own, about 2 GB of memory and one to two processor cores; they see one another, and the panel chooses which one the tools act on.
+There are two pages, and any number of browsers can have them open at once; each sees what the others change.
 
-`TIME_SCALE=2 npm start` runs everything twice as fast: the cars, the traffic, the lights and the shift. Each car then needs four to five processor cores instead of one to two. Start and stop with the same value.
+- <http://127.0.0.1:3000> is where a taxi is driven from.
+- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the number of taxis, the speed of time, the speed limits and the added zebra crossings.
+
+The cars take that second group in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. The choice is saved in `settings.json` and used from then on, in place of the environment variables below.
+
+Each taxi is a simulator of its own, about 2 GB of memory and one to two processor cores; they see one another, and the panel chooses which one the tools act on. At twice the speed of time everything runs twice as fast, the cars, the traffic, the lights and the shift, and each car needs four to five cores.
 
 The panel says what a click on the map will do, and a faint marker under the pointer shows the exact lane and direction it would use:
 
@@ -30,7 +35,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 
 **Go** sets the taxi off, **Stop** halts it with its route kept, and **Clear route** stops it and forgets the route. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
 
-**Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
+On the city's page, **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 
 **Pedestrians using the crossings** sends people over the zebra crossings of their own accord, a few or many. Besides the map's own crossings there is one over every arm of every junction that had none; the car loads a copy of the map with those added, which is written to `sim/generated/` at start.
 
@@ -50,6 +55,8 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 
 ## Settings
 
+The environment sets what the city starts with the first time. `TAXIS`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
+
 | Variable             | Default                                    | Meaning                                                                                                   |
 | -------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `PORT`, `HOST`       | `3000`, `127.0.0.1`                        | Where the web app listens                                                                                 |
@@ -61,6 +68,7 @@ For development, `npm run dev --workspace server` and `npm run dev --workspace w
 | `SPEED_LIMIT_FLOOR`  | `30`                                       | The lowest speed limit, in km/h, any lane is left with                                                    |
 | `BRIDGE_URLS`        | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere                                                |
 | `MAX_SNAP_DISTANCE`  | `10`                                       | How far, in metres, a click may be from a lane                                                            |
+| `SETTINGS_FILE`      | `settings.json`                            | Where the settings changed from the city's page are kept                                                  |
 | `RECORDINGS_DIR`     | `recordings`                               | Where recordings are written                                                                              |
 | `LOG_LEVEL`          | `info`                                     | Log level of the web app                                                                                  |
 

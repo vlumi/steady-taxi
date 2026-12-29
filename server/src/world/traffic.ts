@@ -50,6 +50,9 @@ export class Traffic {
   private lastTick: number | null = null;
   private nextSpawnAt = 0;
   private readonly lightOfLane: Map<number, number>;
+  /** Where cars come onto the road: the map's ways in, or on a map with none, any empty road lane. */
+  private readonly entrances: RoadLanelet[];
+  private readonly closedMap: boolean;
   private readonly conflicts: Map<number, Set<number>>;
   /** For a lane that several lanes run into, those lanes. */
   private readonly mergingInto: Map<number, Set<number>>;
@@ -68,6 +71,12 @@ export class Traffic {
     this.nextId = nextId;
     this.random = random;
     this.conflicts = junctionConflicts(graph.lanes);
+    this.closedMap = graph.entrances.length === 0;
+    this.entrances = this.closedMap
+      ? graph.lanes.filter(
+          (lane) => !lane.junction && graph.lengths.get(lane.id)! >= ENTRY_CLEARANCE,
+        )
+      : graph.entrances;
     this.mergingInto = new Map();
     for (const [laneId, nexts] of graph.successors) {
       for (const next of nexts) {
@@ -210,11 +219,14 @@ export class Traffic {
     if (this.drivers.length >= CARS[this.level] || now < this.nextSpawnAt) return;
     this.nextSpawnAt = now + SPAWN_INTERVAL_S * 1000;
 
-    const entrances = this.graph.entrances;
-    const lane = entrances[Math.floor(this.random() * entrances.length)];
+    const lane = this.entrances[Math.floor(this.random() * this.entrances.length)];
     if (!lane) return;
-    const blocked = hazards.some(
-      (hazard) => hazard.laneId === lane.id && hazard.along < ENTRY_CLEARANCE,
+    const comingIn = this.mergingInto.get(lane.id);
+    const blocked = hazards.some((hazard) =>
+      hazard.laneId === lane.id
+        ? this.closedMap || hazard.along < ENTRY_CLEARANCE
+        : comingIn?.has(hazard.laneId) &&
+          this.graph.lengths.get(hazard.laneId)! - hazard.along < ENTRY_CLEARANCE,
     );
     if (blocked) return;
 

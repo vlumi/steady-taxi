@@ -236,3 +236,34 @@ test("where two lanes run into one the cars take turns", () => {
   expect(through).toBeGreaterThan(3);
   expect(nearest).toBeGreaterThan(4.4);
 });
+
+test("on a map with no way in, cars appear on empty road lanes and keep going round", () => {
+  const side = (id: number, from: [number, number], to: [number, number]): RoadLanelet => ({
+    ...lane(id, 0, 0),
+    centerline: [
+      { x: from[0], y: from[1], z: 0 },
+      { x: to[0], y: to[1], z: 0 },
+    ],
+  });
+  const block = [
+    side(1, [0, 0], [100, 0]),
+    side(2, [100, 0], [100, 100]),
+    side(3, [100, 100], [0, 100]),
+    side(4, [0, 100], [0, 0]),
+  ];
+  let draws = 0;
+  const cars = new Traffic(laneGraphOf(block), [], idSource(), () => (draws++ % 4) / 4);
+  cars.level = "light";
+  let nearest = Infinity;
+
+  for (let ms = 0; ms <= 120_000; ms += 200) {
+    cars.tick(ms, [], []);
+    for (const a of cars.objects)
+      for (const b of cars.objects)
+        if (a.id < b.id) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  expect(cars.objects.length).toBeGreaterThan(2);
+  expect(cars.objects.every((car) => car.speed > 0)).toBe(true);
+  expect(nearest).toBeGreaterThan(4.4);
+});

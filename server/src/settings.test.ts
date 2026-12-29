@@ -21,8 +21,24 @@ test("saved settings start the city the way they were saved", () => {
     addedCrossings: "none" as const,
   };
 
-  saveSettings(path, settings);
-  const started = loadConfig({ TAXIS: "1", ...asEnvironment(savedSettings(path)) });
+  saveSettings(path, { start: settings });
+  const started = loadConfig({ TAXIS: "1", ...asEnvironment(savedSettings(path).start ?? {}) });
 
   expect(settingsOf(started)).toEqual(settings);
+});
+
+test("saving what was chosen while running leaves what the cars start with as it was", () => {
+  const path = file();
+  const live = {
+    traffic: "heavy" as const,
+    footfall: "some" as const,
+    signalsEnabled: false,
+    level: "rush" as const,
+    automatic: false,
+  };
+
+  saveSettings(path, { start: { taxis: 3 } });
+  saveSettings(path, { live });
+
+  expect(savedSettings(path)).toEqual({ start: { taxis: 3 }, live });
 });

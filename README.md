@@ -22,7 +22,7 @@ There are two pages, and any number of browsers can have them open at once; each
 - <http://127.0.0.1:3000> is where a taxi is driven from.
 - <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the number of taxis, the speed of time, the speed limits and the added zebra crossings.
 
-The cars take that second group in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. The choice is saved in `settings.json` and used from then on, in place of the environment variables below.
+The cars take that second group in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. The choice is saved in `settings.json` and used from then on, in place of the environment variables below. The traffic, pedestrians, lights and the round's level are kept there too, so the city starts the way it was left.
 
 Each taxi is a simulator of its own, about 2 GB of memory and one to two processor cores; they see one another, and the panel chooses which one the tools act on. At twice the speed of time everything runs twice as fast, the cars, the traffic, the lights and the shift, and each car needs four to five cores.
 

@@ -16,7 +16,7 @@ import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
 import { lanePosesNear } from "./map/snap.ts";
 import { crossingOnRed } from "./world/crossingLights.ts";
-import { saveSettings, settingsOf } from "./settings.ts";
+import { savedSettings, saveSettings, settingsOf, type LiveSettings } from "./settings.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
 import { lightsAheadOn } from "./world/lightsAhead.ts";
@@ -88,13 +88,35 @@ const round = new Round(
     waitForUnready: WAIT_FOR_UNREADY_S * 1000 * clock.scale,
   },
 );
+const live = (): LiveSettings => ({
+  traffic: traffic.level,
+  footfall: footfall.level,
+  signalsEnabled: signals.enabled,
+  level: round.level,
+  automatic: round.automatic,
+});
+const lastChosen = { ...live(), ...savedSettings(config.settingsFile).live };
+traffic.level = lastChosen.traffic;
+footfall.level = lastChosen.footfall;
+signals.enabled = lastChosen.signalsEnabled;
+round.level = lastChosen.level;
+round.automatic = lastChosen.automatic;
+let kept = JSON.stringify(live());
+/** Keeps what has been chosen while running, whenever it has changed, for the next start. */
+const keepLiveSettings = () => {
+  const now = JSON.stringify(live());
+  if (now === kept) return;
+  kept = now;
+  saveSettings(config.settingsFile, { live: live() });
+};
+
 const { app, broadcast } = await buildApp({
   city: {
     settings: settingsOf(config),
     startedAt: Date.now(),
     restartWith: config.supervised
       ? (settings) => {
-          saveSettings(config.settingsFile, settings);
+          saveSettings(config.settingsFile, { start: settings });
           setTimeout(() => process.exit(RESTART_EXIT_CODE), RESTART_DELAY_MS);
         }
       : undefined,
@@ -137,6 +159,7 @@ const advanceWorld = () => {
   const shown = signals.advance(now, wanted);
   footfall.tick(now);
   round.tick(now);
+  keepLiveSettings();
   dispatcher.tick(now);
   world.tick(now);
   traffic.tick(now, shown, world.objects, fleet.positions);

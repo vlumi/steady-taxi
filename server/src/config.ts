@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { AddedCrossings } from "./map/load.ts";
 import type { SpeedLimits } from "./map/osmSpeedLimits.ts";
 
 export type Config = {
@@ -11,6 +12,8 @@ export type Config = {
   mapPath: string;
   /** How the map's speed limits are raised, for the taxis and the traffic alike. */
   speedLimits: SpeedLimits;
+  /** Which junctions get a zebra crossing the map does not have. */
+  addedCrossings: AddedCrossings;
   /** How many times faster than real time the game runs; the cars must be started with the same. */
   timeScale: number;
   webRoot: string;
@@ -38,10 +41,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       factor: Number(env.SPEED_LIMIT_FACTOR ?? 1.67),
       atLeast: Number(env.SPEED_LIMIT_FLOOR ?? 30),
     },
+    addedCrossings: addedCrossingsOf(env.ADDED_CROSSINGS ?? "all"),
     timeScale: Number(env.TIME_SCALE ?? 1),
     webRoot: env.WEB_ROOT ?? join(import.meta.dirname, "../../web/dist"),
     maxSnapDistance: Number(env.MAX_SNAP_DISTANCE ?? 10),
     worldSyncMs: Number(env.WORLD_SYNC_MS ?? 200),
     recordingsDir: env.RECORDINGS_DIR ?? join(import.meta.dirname, "../../recordings"),
   };
+}
+
+function addedCrossingsOf(value: string): AddedCrossings {
+  if (value === "all" || value === "unsignalled" || value === "none") return value;
+  throw new Error(`ADDED_CROSSINGS must be all, unsignalled or none, not ${value}`);
 }

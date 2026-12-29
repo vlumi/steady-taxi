@@ -29,7 +29,7 @@ export type ShiftRules = {
 export const DEFAULT_RULES: ShiftRules = {
   zoneRadius: 12,
   patience: 45,
-  approachSpeed: 4,
+  approachSpeed: 5,
   queueing: 45,
   boarding: 4,
   maxWaiting: 3,

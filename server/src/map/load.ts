@@ -5,10 +5,19 @@ import { junctionCrosswalks } from "./junctionCrosswalks.ts";
 import { roadLaneletsOf, type RoadLanelet } from "./lanelet2.ts";
 import { readRelations } from "./osm.ts";
 import { firstCoordinate, highestId, withCrosswalks } from "./osmCrosswalks.ts";
+import { lightsOver } from "./lightsOver.ts";
 import { AS_MAPPED, withSpeedLimits, type SpeedLimits } from "./osmSpeedLimits.ts";
 import { mgrsProjector, unprojectorNear } from "./projection.ts";
 import { stopLinesOf, type StopLine } from "./stopLines.ts";
 import { trafficLightsOf, type TrafficLight } from "./trafficLights.ts";
+
+/** Which junctions get a zebra crossing the map does not have: all, those without lights, or none. */
+export type AddedCrossings = "all" | "unsignalled" | "none";
+
+/** How the map is changed from what its file says. */
+export type MapOptions = { speedLimits: SpeedLimits; addedCrossings: AddedCrossings };
+
+const AS_BUILT: MapOptions = { speedLimits: AS_MAPPED, addedCrossings: "all" };
 
 export type MapData = {
   lanelets: RoadLanelet[];
@@ -18,16 +27,13 @@ export type MapData = {
   stopLines: StopLine[];
 };
 
-/**
- * Loads an Autoware map directory: lanelet2_map.osm plus map_projector_info.yaml.
- * The lanes' speed limits are the map's own, raised as asked.
- */
-export async function loadMap(mapPath: string, speedLimits = AS_MAPPED): Promise<MapData> {
-  const { lanelets, crosswalks, added, relations } = await read(mapPath, speedLimits);
+/** Loads an Autoware map directory: lanelet2_map.osm plus map_projector_info.yaml. */
+export async function loadMap(mapPath: string, options = AS_BUILT): Promise<MapData> {
+  const { lanelets, crosswalks, added, trafficLights, relations } = await read(mapPath, options);
   return {
     lanelets,
     crosswalks: [...crosswalks, ...added],
-    trafficLights: trafficLightsOf(relations, lanelets),
+    trafficLights,
     stopLines: stopLinesOf(relations),
   };
 }
@@ -36,12 +42,12 @@ export async function loadMap(mapPath: string, speedLimits = AS_MAPPED): Promise
  * The map's Lanelet2 file as the cars should load it: with the speed limits raised
  * and the added crossings in it.
  */
-export async function carLaneletMap(mapPath: string, speedLimits = AS_MAPPED) {
-  const { xml, project, added } = await read(mapPath, speedLimits);
+export async function carLaneletMap(mapPath: string, options = AS_BUILT) {
+  const { xml, project, added } = await read(mapPath, options);
   return withCrosswalks(xml, added, unprojectorNear(project, firstCoordinate(xml)));
 }
 
-async function read(mapPath: string, speedLimits: SpeedLimits) {
+async function read(mapPath: string, { speedLimits, addedCrossings }: MapOptions) {
   const projectorInfo = await readFile(join(mapPath, "map_projector_info.yaml"), "utf8");
   const projectorType = yamlValue(projectorInfo, "projector_type");
   if (projectorType !== "MGRS") {
@@ -58,8 +64,15 @@ async function read(mapPath: string, speedLimits: SpeedLimits) {
   const relations = readRelations(xml, project);
   const lanelets = roadLaneletsOf(relations);
   const crosswalks = crosswalksOf(relations);
-  const added = junctionCrosswalks(lanelets, crosswalks, highestId(xml) + 1);
-  return { xml, project, relations, lanelets, crosswalks, added };
+  const trafficLights = trafficLightsOf(relations, lanelets);
+  const added =
+    addedCrossings === "none"
+      ? []
+      : junctionCrosswalks(lanelets, crosswalks, highestId(xml) + 1).filter(
+          (crosswalk) =>
+            addedCrossings === "all" || lightsOver(crosswalk, trafficLights, lanelets).length === 0,
+        );
+  return { xml, project, relations, lanelets, crosswalks, added, trafficLights };
 }
 
 function yamlValue(yaml: string, key: string) {

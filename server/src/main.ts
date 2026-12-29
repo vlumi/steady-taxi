@@ -22,14 +22,12 @@ import { World } from "./world/world.ts";
 const config = loadConfig();
 const log = pino({ level: config.logLevel });
 
-const { lanelets, crosswalks, trafficLights, stopLines } = await loadMap(
-  config.mapPath,
-  config.speedLimits,
-);
+const { lanelets, crosswalks, trafficLights, stopLines } = await loadMap(config.mapPath, config);
 log.info(
   {
     mapPath: config.mapPath,
     speedLimits: config.speedLimits,
+    addedCrossings: config.addedCrossings,
     timeScale: config.timeScale,
     lanelets: lanelets.length,
     crosswalks: crosswalks.length,

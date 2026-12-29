@@ -7,5 +7,5 @@ const [target] = process.argv.slice(2);
 if (!target) throw new Error("usage: writeCarMap.ts <file to write>");
 
 await mkdir(dirname(target), { recursive: true });
-const { mapPath, speedLimits } = loadConfig();
-await writeFile(target, await carLaneletMap(mapPath, speedLimits));
+const config = loadConfig();
+await writeFile(target, await carLaneletMap(config.mapPath, config));

@@ -266,7 +266,7 @@ export async function buildApp({
       shift: shift.snapshot,
       objects: [...world.objects, ...traffic.objects],
       footfall: footfall.level,
-      signals: signals.at(now),
+      signals: signals.shown,
       traffic: traffic.level,
       recording: recorder.recording,
     };

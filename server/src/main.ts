@@ -11,6 +11,7 @@ import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
 import { loadMap } from "./map/load.ts";
 import { Footfall } from "./world/footfall.ts";
 import { idSource } from "./world/ids.ts";
+import { lightsAheadOn } from "./world/lightsAhead.ts";
 import { Signals } from "./world/signals.ts";
 import { keepFleetInformed } from "./world/sync.ts";
 import { Traffic } from "./world/traffic.ts";
@@ -40,6 +41,7 @@ const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);
 const footfall = new Footfall(world, crosswalks);
 const signals = new Signals(trafficLights);
+const lightsAhead = lightsAheadOn(laneGraph, trafficLights);
 const { app, broadcast } = await buildApp({
   fleet,
   shift,
@@ -71,7 +73,8 @@ fleet.taxis.forEach(({ id, car }, i) => {
 
 const advanceWorld = () => {
   const now = Date.now();
-  const shown = signals.at(now);
+  const wanted = fleet.taxis.flatMap(({ car }) => (car.state ? lightsAhead(car.state) : []));
+  const shown = signals.advance(now, wanted);
   footfall.tick(now);
   world.tick(now);
   traffic.tick(now, shown, [...world.objects, ...fleet.positions]);

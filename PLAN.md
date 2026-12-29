@@ -52,6 +52,20 @@ In rough order. The first is what everything else waits on.
    - Hazards placed to trick the taxi: road works, a double-parked van.
    - A short way to publish a recording as a static page.
 
+## Long run
+
+Not planned yet; written down so that nearer work does not close the door on them.
+
+- **Taxi companies in a shared city.** Several players on a local network, each a company with its own dispatcher and its own colour of taxis, competing for the same passengers. The city runs as a server that owns the map, traffic, lights, pedestrians and passengers; each company connects to it as a client and runs its own taxis, which also spreads the load of one Autoware per taxi over the players' machines. What it needs:
+  - The connection turned round: today the server dials each taxi's bridge; a company would connect out to the city and register its taxis.
+  - Every taxi owned by a company, and commands accepted only from its owner.
+  - The city handing out the map, generated crossings included, so that every Autoware loads the same one.
+  - Colours, earnings and score per company.
+  - Unknown: two Autowares meeting at a narrow spot or a junction without lights may both wait for ever. Only one taxi queueing behind another has been seen.
+- **A race track instead of the city.** Companies race to finish a number of laps first. Every car runs the same careful driver, so an untouched race is a procession; the game would be in each company's planner tuning (already patched per car at start), a track with several lanes so that lane changes give overtaking, and when to stop for charging. A single loop without junctions is also the easiest map to draw by hand.
+
+What this asks of nearer work: a faster simulation clock would have to be one setting for the whole city, so fixes that do not need it come first; roads with several lanes and right-hand traffic gain value; and a taxi's owner is cheap to carry in the data from early on.
+
 ## What is known to work (2026-12-28, Apple silicon Mac, Docker Desktop)
 
 - The `ghcr.io/autowarefoundation/autoware:universe-jazzy` arm64 image runs the full planning stack on the CPU. The `core-jazzy` image lacks `autoware_launch` and the behavior planner.

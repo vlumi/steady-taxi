@@ -44,8 +44,16 @@ In rough order.
    - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
    - Light timings and the shift's levels as settings.
    - Adding or taking away a taxi without starting the others again.
-4. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
-5. **Polish.**
+4. **Rounds run by the city, with a lobby.** The city, not a player, starts the shift, and can run round after round by itself.
+   - A round goes through phases the server keeps and every page shows: a lobby, placing the taxis, the shift, the results, and back to the lobby.
+   - Lobby: a player joins with a name and gets a colour and one or more taxis. No permissions: the name is kept in the browser and anyone can take any free taxi.
+   - Placing: each player puts their taxis on the map and says they are ready. When everyone is, a countdown starts the shift. Depots, below, would be the natural places to start from.
+   - Results: earnings and score per player, since each ride is already credited to the taxi that carried it.
+   - Automation: the city starts when all are ready, drops a player who stays unready too long, and returns to the lobby after the results. Its own page becomes the scoreboard, with the controls to step in.
+   - This needs no second machine: with several taxis on one host and the page served to the local network, each browser can drive its own. That is a far cheaper multiplayer than companies running their own cars, limited by the host to about four taxis, and worth doing first.
+   - First step, useful with one player too: the phases, the ready button, and the shift's start moved to the city.
+5. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
+6. **Polish.**
    - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
    - A taxi stuck during a shift, at a dead end or after an emergency stop, cannot be rescued without ending the shift.
    - Traffic cars still overlap now and then where one follows another over the map's very short lanes, and they take no notice of stop lines.

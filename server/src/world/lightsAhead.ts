@@ -4,7 +4,7 @@ import { laneAt } from "../map/roadPosition.ts";
 import type { TrafficLight } from "../map/trafficLights.ts";
 
 /** Metres ahead within which a taxi on its way wants the next light on its route green. */
-const REACH = 100;
+const REACH = 150;
 
 /** For a taxi's state, the lights it is driving up to along its route. */
 export function lightsAheadOn(graph: LaneGraph, lights: TrafficLight[], reach = REACH) {

@@ -5,15 +5,22 @@
 scenario_planning/common/common.param.yaml:
   # The default 4.17 m/s (15 km/h) cap and 1 m/s² acceleration make the map tedious. With the
   # cap above every lane's speed limit, the lanes' own limits are what the taxi keeps to.
-  max_vel: 16.7
-  normal.min_acc: -1.5
-  normal.max_acc: 2.0
-  normal.min_jerk: -1.5
-  normal.max_jerk: 1.5
-  limit.min_acc: -3.0
-  limit.max_acc: 2.0
-  limit.min_jerk: -2.0
+  # The controller allows no more than 3 m/s² of acceleration and 2 m/s³ of jerk.
+  max_vel: 25.0
+  normal.min_acc: -2.5
+  normal.max_acc: 3.0
+  normal.min_jerk: -2.0
+  normal.max_jerk: 2.0
+  limit.min_acc: -4.0
+  limit.max_acc: 3.0
+  limit.min_jerk: -3.0
   limit.max_jerk: 2.0
+
+scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml:
+  # At the default 1 m/s² of sideways acceleration and 11.5 degrees of steering a second
+  # the taxi crawls round every junction.
+  lateral_acceleration_limits: [2.5, 2.5, 2.5, 2.5]
+  steering_angle_rate_limits: [30.0, 30.0, 25.0, 10.0]
 
 mission_planning/mission_planner/mission_planner.param.yaml:
   # The taxi can settle a little over a metre short of a goal on a curved lane, and with the

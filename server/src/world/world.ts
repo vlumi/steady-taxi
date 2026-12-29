@@ -9,14 +9,16 @@ export const SIZES: Record<Kind, Pick<WorldObject, "length" | "width" | "height"
   pedestrian: { length: 0.6, width: 0.6, height: 1.7 },
 };
 
-const WALKING_SPEED = 1.3;
+export const WALKING_SPEED = 1.3;
 
-type Walk = { from: Point3; to: Point3; startedAt: number };
+type Way = { from: Point3; to: Point3 };
+type Walk = Way & { startedAt: number };
 
 /** Everything on the road besides the taxi. */
 export class World {
   private readonly things = new Map<number, WorldObject>();
   private readonly walks = new Map<number, Walk>();
+  private readonly waits = new Map<number, Way>();
   private readonly nextId: () => number;
 
   constructor(nextId = idSource()) {
@@ -35,11 +37,30 @@ export class World {
 
   /** Sends a pedestrian walking from one point to another, to vanish on arrival. */
   walk(from: Point3, to: Point3, now: number): WorldObject {
+    const { id } = this.stand(from, to);
+    this.setOff(id, now);
+    return this.things.get(id)!;
+  }
+
+  /** Stands a pedestrian at one point, facing another, to wait there until set off. */
+  stand(from: Point3, to: Point3): WorldObject {
     const yaw = Math.atan2(to.y - from.y, to.x - from.x);
-    const walker = { ...this.place("pedestrian", { ...from, yaw }), speed: WALKING_SPEED };
-    this.things.set(walker.id, walker);
-    this.walks.set(walker.id, { from, to, startedAt: now });
-    return walker;
+    const waiting = this.place("pedestrian", { ...from, yaw });
+    this.waits.set(waiting.id, { from, to });
+    return waiting;
+  }
+
+  isWaiting(id: number) {
+    return this.waits.has(id);
+  }
+
+  /** Starts a waiting pedestrian walking; one who has been removed meanwhile stays gone. */
+  setOff(id: number, now: number) {
+    const way = this.waits.get(id);
+    if (!way) return;
+    this.waits.delete(id);
+    this.walks.set(id, { ...way, startedAt: now });
+    this.things.set(id, { ...this.things.get(id)!, speed: WALKING_SPEED });
   }
 
   /** Moves everything that moves to where it is at this moment. */
@@ -63,10 +84,12 @@ export class World {
   clear() {
     this.things.clear();
     this.walks.clear();
+    this.waits.clear();
   }
 
   private remove(id: number) {
     this.things.delete(id);
     this.walks.delete(id);
+    this.waits.delete(id);
   }
 }

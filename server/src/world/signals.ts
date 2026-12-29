@@ -76,6 +76,30 @@ export class Signals {
     return this.shown;
   }
 
+  /** The longest any light can be counted on to stay red, in seconds. */
+  get longestSureRed() {
+    return this.timing.minGreen + this.timing.amber + this.timing.allRed;
+  }
+
+  /**
+   * Seconds a light is sure to stay red from the moment the lights were last advanced,
+   * whatever the taxis ask for. For ever, when the lights are off or the light is not one of them.
+   */
+  sureRedFor(id: number) {
+    const junction = this.junctions.find(({ phases }) =>
+      phases.some((phase) => phase.some((light) => light.id === id)),
+    );
+    if (!this.enabled || !junction || this.advancedAt === null) return Infinity;
+    if (junction.phases[junction.active]!.some((light) => light.id === id)) return 0;
+
+    const { minGreen, amber, allRed } = this.timing;
+    const clearing = amber + allRed;
+    if (junction.greenEnded !== null) {
+      return Math.max(0, clearing - (this.advancedAt - junction.greenEnded) / 1000);
+    }
+    return Math.max(0, minGreen - (this.advancedAt - junction.greenSince) / 1000) + clearing;
+  }
+
   private start(now: number) {
     this.junctions.forEach((junction, i) => {
       junction.greenSince = now - ((i * JUNCTION_STAGGER) % this.timing.green) * 1000;

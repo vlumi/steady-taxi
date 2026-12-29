@@ -194,6 +194,9 @@ main {
   padding: 1rem;
   border-radius: 0.5rem;
   background: rgb(18 23 31 / 90%);
+  max-height: calc(100vh - 2rem);
+  box-sizing: border-box;
+  overflow-y: auto;
 }
 
 .panel h1 {
@@ -250,7 +253,8 @@ main {
   flex: 1;
 }
 
-.tools button[aria-checked="true"] {
+.tools button[aria-checked="true"],
+.panel .maps button[aria-checked="true"] {
   border-color: var(--taxi);
   background: var(--taxi);
   color: var(--ground);
@@ -704,4 +708,26 @@ main[data-theme="day"] .waypoint text {
 
 .scoreboard td {
   text-align: right;
+}
+
+.panel .maps {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel .maps button {
+  display: grid;
+  width: 100%;
+  text-align: left;
+}
+
+.panel .maps small {
+  color: var(--ink-dim);
+}
+
+.panel .maps [aria-checked="true"] small {
+  color: inherit;
 }

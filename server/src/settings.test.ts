@@ -14,6 +14,7 @@ test("nothing has been saved until something is", () => {
 test("saved settings start the city the way they were saved", () => {
   const path = file();
   const settings = {
+    map: "grid-city",
     taxis: 2,
     timeScale: 2,
     speedLimitFactor: 1.5,

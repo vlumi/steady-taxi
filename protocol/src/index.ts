@@ -168,8 +168,28 @@ export type RoundState = {
   results: PlayerResult[];
 };
 
+/** A map in the library, by the name of its directory. */
+export type MapInfo = {
+  name: string;
+  title: string;
+  /** Whether its files are there yet; a built-in one is drawn or fetched when first chosen. */
+  present: boolean;
+  /** What it holds, once it is there and could be read. */
+  summary?: {
+    lanes: number;
+    junctionLanes: number;
+    kerbsideLanes: number;
+    trafficLights: number;
+    crossings: number;
+  };
+  /** Whatever stands in the way of playing on it. */
+  problems: string[];
+};
+
 /** What the city is started with. Changing any of it starts the cars again. */
 export type CitySettings = {
+  /** The name of the map in the library. */
+  map: string;
   taxis: number;
   /** How many times faster than real time everything runs. */
   timeScale: number;

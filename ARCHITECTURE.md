@@ -230,7 +230,9 @@ Above the shift sits the round, which is how the city runs the game. It has four
 
 ## The map
 
-The map is an Autoware map directory kept outside the repository. Its road network is a [Lanelet2](https://github.com/fzi-forschungszentrum-informatik/Lanelet2) file: lanes as pairs of left and right bounds, with crossings, traffic lights and speed limits attached.
+Maps live in a library outside the repository: a directory with one Autoware map directory in it per map. The server lists what is there, checks each can be read and played on, and the city's page chooses among them. Besides Autoware's sample map, which is fetched, the server can draw a few maps of its own (`server/src/map/generate`) and write them into the library in the same form.
+
+The map is an Autoware map directory. Its road network is a [Lanelet2](https://github.com/fzi-forschungszentrum-informatik/Lanelet2) file: lanes as pairs of left and right bounds, with crossings, traffic lights and speed limits attached.
 
 ```mermaid
 flowchart LR

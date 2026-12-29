@@ -1,6 +1,7 @@
 import type { CitySettings } from "@steady-taxi/protocol";
 import { useState } from "react";
 import { setCitySettings } from "../api.ts";
+import { MapChoice } from "./MapChoice.tsx";
 import { ChoiceRow } from "../controls/ChoiceRow.tsx";
 
 type Props = { settings: CitySettings; run: (action: () => Promise<void>) => void };
@@ -23,6 +24,7 @@ export function CitySettingsForm({ settings, run }: Props) {
 
   return (
     <>
+      <MapChoice chosen={draft.map} onChoose={(map) => change({ map })} />
       <ChoiceRow
         title="Taxis"
         options={[1, 2, 3, 4].map((taxis) => ({ value: taxis, label: String(taxis) }))}

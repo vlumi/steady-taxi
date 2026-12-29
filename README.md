@@ -20,7 +20,7 @@ This builds the page, starts the car, waits until its Autoware stack answers and
 There are two pages, and any number of browsers can have them open at once; each sees what the others change.
 
 - <http://127.0.0.1:3000> is where a taxi is driven from.
-- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the number of taxis, the speed of time, the speed limits and the added zebra crossings.
+- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the map, the number of taxis, the speed of time, the speed limits and the added zebra crossings.
 
 The cars take that second group in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. The choice is saved in `settings.json` and used from then on, in place of the environment variables below. The traffic, pedestrians, lights and the round's level are kept there too, so the city starts the way it was left.
 
@@ -57,24 +57,34 @@ A recording holds the map as well as the session, so it plays without the simula
 
 For development, `npm run dev --workspace server` and `npm run dev --workspace web` restart on change, and `npm run check` runs the linter, formatter, type checker and tests.
 
+## Maps
+
+The city's page lists the maps to choose from:
+
+- **Autoware's sample map**, fetched the first time it is wanted.
+- **Maps this project draws itself**: a grid of city blocks, for driving on the left or on the right, and a two-lane loop track. They are written into the maps directory when first chosen.
+- **Any other Autoware map**: put its directory, with `lanelet2_map.osm` and `map_projector_info.yaml` in it, into `~/autoware_data/maps`, and it appears in the list under the directory's name. A map that cannot be played on is listed with the reason. The cars need no point cloud file.
+
 ## Settings
 
-The environment sets what the city starts with the first time. `TAXIS`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
+The environment sets what the city starts with the first time. `MAP`, `TAXIS`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
 
-| Variable             | Default                                    | Meaning                                                                                                   |
-| -------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `PORT`, `HOST`       | `3000`, `127.0.0.1`                        | Where the web app listens                                                                                 |
-| `MAP_PATH`           | `~/autoware_data/maps/sample-map-planning` | Autoware map directory, for the car and the app                                                           |
-| `TAXIS`              | `1`                                        | How many taxis to start and serve                                                                         |
-| `ADDED_CROSSINGS`    | `all`                                      | Which junctions get a zebra crossing the map lacks: `all`, `unsignalled` (those without lights) or `none` |
-| `TIME_SCALE`         | `1`                                        | How many times faster than real time everything runs                                                      |
-| `SPEED_LIMIT_FACTOR` | `1.67`                                     | What the map's speed limits are multiplied by                                                             |
-| `SPEED_LIMIT_FLOOR`  | `30`                                       | The lowest speed limit, in km/h, any lane is left with                                                    |
-| `BRIDGE_URLS`        | one per taxi from port 8765                | The taxis' bridges, comma-separated, if they are elsewhere                                                |
-| `MAX_SNAP_DISTANCE`  | `10`                                       | How far, in metres, a click may be from a lane                                                            |
-| `SETTINGS_FILE`      | `settings.json`                            | Where the settings changed from the city's page are kept                                                  |
-| `RECORDINGS_DIR`     | `recordings`                               | Where recordings are written                                                                              |
-| `LOG_LEVEL`          | `info`                                     | Log level of the web app                                                                                  |
+| Variable             | Default                     | Meaning                                                                                                   |
+| -------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `PORT`, `HOST`       | `3000`, `127.0.0.1`         | Where the web app listens                                                                                 |
+| `MAPS_DIR`           | `~/autoware_data/maps`      | The library: one directory per map                                                                        |
+| `MAP`                | `sample-map-planning`       | The name of the map in the library to start on                                                            |
+| `MAP_PATH`           |                             | A map directory to use whatever the library holds                                                         |
+| `TAXIS`              | `1`                         | How many taxis to start and serve                                                                         |
+| `ADDED_CROSSINGS`    | `all`                       | Which junctions get a zebra crossing the map lacks: `all`, `unsignalled` (those without lights) or `none` |
+| `TIME_SCALE`         | `1`                         | How many times faster than real time everything runs                                                      |
+| `SPEED_LIMIT_FACTOR` | `1.67`                      | What the map's speed limits are multiplied by                                                             |
+| `SPEED_LIMIT_FLOOR`  | `30`                        | The lowest speed limit, in km/h, any lane is left with                                                    |
+| `BRIDGE_URLS`        | one per taxi from port 8765 | The taxis' bridges, comma-separated, if they are elsewhere                                                |
+| `MAX_SNAP_DISTANCE`  | `10`                        | How far, in metres, a click may be from a lane                                                            |
+| `SETTINGS_FILE`      | `settings.json`             | Where the settings changed from the city's page are kept                                                  |
+| `RECORDINGS_DIR`     | `recordings`                | Where recordings are written                                                                              |
+| `LOG_LEVEL`          | `info`                      | Log level of the web app                                                                                  |
 
 ## Layout
 

@@ -34,6 +34,7 @@ export function CityPage() {
     <main data-theme={view.night ? "night" : "day"}>
       {roadMap && (
         <Scene
+          key={city.startedAt}
           roadMap={roadMap}
           message={message}
           now={clock.now}
@@ -71,6 +72,7 @@ export function CityPage() {
               traffic={traffic}
               footfall={footfall}
               signalsEnabled={signals.length > 0}
+              hasLights={roadMap !== null && roadMap.trafficLights.length > 0}
               run={run}
             />
             <details>

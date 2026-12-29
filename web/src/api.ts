@@ -2,6 +2,7 @@ import type {
   CitySettings,
   ErrorResponse,
   FootfallLevel,
+  MapInfo,
   Player,
   Point,
   Pose,
@@ -45,6 +46,12 @@ export const setFootfall = (level: FootfallLevel) => putSetting("/api/world/foot
 export const setTraffic = (level: TrafficLevel) => putSetting("/api/world/traffic", { level });
 export const setSignalsEnabled = (enabled: boolean) =>
   putSetting("/api/world/signals", { enabled });
+export async function fetchMaps(): Promise<MapInfo[]> {
+  const response = await fetch("/api/maps");
+  if (!response.ok) throw new Error(`maps: ${response.status}`);
+  return response.json();
+}
+
 export const setCitySettings = (settings: CitySettings) =>
   putSetting("/api/city/settings", settings);
 export const clearObjects = () => command("DELETE", "/api/world/objects");
@@ -138,6 +145,7 @@ const NOT_STARTED = 0;
 const DISCONNECTED: StreamMessage = {
   city: {
     settings: {
+      map: "",
       taxis: 0,
       timeScale: 1,
       speedLimitFactor: 1,

@@ -9,6 +9,9 @@ export type Config = {
   logLevel: string;
   /** One bridge per taxi. */
   bridgeUrls: string[];
+  /** The library of maps, the name of the one in use, and where that one is. */
+  mapsDir: string;
+  map: string;
   mapPath: string;
   /** How the map's speed limits are raised, for the taxis and the traffic alike. */
   speedLimits: SpeedLimits;
@@ -33,6 +36,8 @@ export const RESTART_EXIT_CODE = 75;
 const FIRST_BRIDGE_PORT = 8765;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const mapsDir = env.MAPS_DIR ?? join(homedir(), "autoware_data/maps");
+  const map = env.MAP ?? "sample-map-planning";
   return {
     port: Number(env.PORT ?? 3000),
     host: env.HOST ?? "127.0.0.1",
@@ -43,7 +48,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         { length: Number(env.TAXIS ?? 1) },
         (_, i) => `http://127.0.0.1:${FIRST_BRIDGE_PORT + i}`,
       ),
-    mapPath: env.MAP_PATH ?? join(homedir(), "autoware_data/maps/sample-map-planning"),
+    mapsDir,
+    map,
+    mapPath: env.MAP_PATH ?? join(mapsDir, map),
     speedLimits: {
       factor: Number(env.SPEED_LIMIT_FACTOR ?? 1.67),
       atLeast: Number(env.SPEED_LIMIT_FLOOR ?? 30),

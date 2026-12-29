@@ -3,6 +3,7 @@ import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import type {
   CitySettings,
+  MapInfo,
   ClickRequest,
   ErrorResponse,
   FootfallLevel,
@@ -38,6 +39,8 @@ export type AppOptions = {
   city: {
     settings: CitySettings;
     startedAt: number;
+    /** The maps the city could be started on. */
+    maps: () => Promise<MapInfo[]>;
     /** Saves changed settings and starts the city again with them; absent when nothing would start it again. */
     restartWith?: (settings: CitySettings) => void;
   };
@@ -65,8 +68,9 @@ class OffRoadError extends Error {}
 const CITY_SETTINGS = {
   type: "object",
   additionalProperties: false,
-  required: ["taxis", "timeScale", "speedLimitFactor", "speedLimitFloor", "addedCrossings"],
+  required: ["map", "taxis", "timeScale", "speedLimitFactor", "speedLimitFloor", "addedCrossings"],
   properties: {
+    map: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
     taxis: { type: "integer", minimum: 1, maximum: 4 },
     timeScale: { type: "number", minimum: 1, maximum: 4 },
     speedLimitFactor: { type: "number", minimum: 0.5, maximum: 3 },
@@ -297,6 +301,8 @@ export async function buildApp({
     },
   );
 
+  app.get("/api/maps", () => city.maps());
+
   let restarting = false;
   app.put<{ Body: CitySettings }>(
     "/api/city/settings",
@@ -304,6 +310,11 @@ export async function buildApp({
     async (request, reply) => {
       if (!city.restartWith) {
         throw new NotReadyError("start with npm start to change the city from the page");
+      }
+      const map = (await city.maps()).find((other) => other.name === request.body.map);
+      if (!map) throw new NotReadyError(`there is no map called ${request.body.map}`);
+      if (map.problems.length > 0) {
+        throw new NotReadyError(`${map.title} cannot be played on: ${map.problems.join("; ")}`);
       }
       restarting = true;
       broadcast();

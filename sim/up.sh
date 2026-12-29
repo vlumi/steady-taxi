@@ -17,15 +17,12 @@ if [ "${1:-up}" = down ]; then
   exit 0
 fi
 
-if [ -n "${MAP_PATH:-}" ]; then
-  if [ ! -f "$MAP_PATH/lanelet2_map.osm" ]; then
-    echo "MAP_PATH has no lanelet2_map.osm: $MAP_PATH" >&2
-    exit 1
-  fi
-elif [ ! -f "$HOME/autoware_data/maps/sample-map-planning/lanelet2_map.osm" ]; then
-  ./fetch-map.sh
+if [ -n "${MAP_PATH:-}" ] && [ ! -f "$MAP_PATH/lanelet2_map.osm" ]; then
+  echo "MAP_PATH has no lanelet2_map.osm: $MAP_PATH" >&2
+  exit 1
 fi
-node ../server/src/map/writeCarMap.ts generated/lanelet2_map.osm
+MAP_PATH=$(node ../server/src/map/writeCarMap.ts generated/lanelet2_map.osm ./fetch-map.sh)
+export MAP_PATH
 
 if [ "${TIME_SCALE:-1}" != 1 ]; then
   export COMPOSE_PROFILES=clock USE_SIM_TIME=true

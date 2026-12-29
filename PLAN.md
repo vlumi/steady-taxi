@@ -22,7 +22,8 @@ Over-build first, then try everything and drop what does not work.
 12. **A shift that is a game.** _Done._ Shifts of a fixed length with a score and a best score, three levels, no moving a taxi during a shift, a dispatcher that can drive any taxi, passengers in a hurry and ones who mind the side of the road.
 13. **The city's own page.** _Done._ A page that shows everything and drives no taxi, with the traffic, pedestrians and lights on it, and the settings the cars start with: applying them starts the cars and the server again.
 14. **Rounds run by the city.** _Done._ Players join a lobby from the taxi page, get a colour and a taxi, place it and say they are ready; when all are, a countdown starts the shift, and after it the results stand before the next lobby. The city chooses the level and can take each step by hand.
-15. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+15. **A library of maps.** _Done._ Maps are directories in a library, listed and checked by the server and chosen on the city's page; an Autoware map directory dropped in is found by itself. The server draws three of its own: a grid of blocks for left- and for right-hand traffic, and a two-lane loop track.
+16. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -30,16 +31,16 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A real place** (step 15 above), and what a wider range of maps needs:
+1. **A real place** (step 16 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
-2. **A library of maps.**
-   - A folder per map with a small description beside it: name, attribution and licence, which side of the road it drives on, suggested settings. A description can carry a download address and checksum instead of the map, as the sample map is fetched now, so the repository holds a catalogue and no map data.
-   - Choosing one from the city's page, like the other settings the cars start with.
-   - A check on import, with a preview, before any car is started: a projection we support, lanes that connect into a drivable loop, speed limits present, lights and crossings that pair up, enough kerbside lanes for passengers. The server already reads a map without the simulator.
-   - More projections than MGRS.
-   - Where maps come from, easiest first: existing Autoware maps (which public ones there are has not been looked at); a generator of our own for a grid of blocks or a loop track, which also gives multi-lane and right-hand maps to test with; maps drawn by hand in a Lanelet2 editor; conversion from OpenStreetMap, which is the hardest and wants research first.
-   - To find out first: whether the planning simulator insists on a point cloud file beside the lanes. That decides whether generated maps work at all.
+2. **More maps, and more of each.**
+   - Drawn maps have no traffic lights, stop lines or speed differences yet, and the grid is the same every time: size, block length and lanes per road could be chosen on the page.
+   - A preview of a map before it is chosen, and its attribution and licence shown with it.
+   - More projections than MGRS, which is all an imported map may use today.
+   - Existing public Autoware maps have not been looked at, and conversion from OpenStreetMap wants research first.
+   - The server's lane graph still knows nothing of lane changes: on the loop track passengers wait beside one ring of lanes only, though Autoware changes lane to reach the other.
+   - The kerb side is still assumed, not worked out: on the right-hand grid the taxi drives correctly but nothing has been checked about which doors or which side passengers wait on.
 3. **More of the city on its page.**
    - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
    - Light timings and the shift's levels as settings.
@@ -124,6 +125,10 @@ Found on 2026-12-29:
 - A route set through the AD API is not "set" at once: setting off straight after `set_route_points` is refused, so the dispatcher sets off on the next state that shows the route.
 
 - Several players can share one host's taxis from their browsers today: the page needs only `HOST=0.0.0.0`. One taxi each at normal speed is about 1.7 cores a player.
+
+- The planning simulator needs no point cloud: without `pointcloud_map.pcd` the point cloud loader dies at start and everything else carries on, and the same trip takes the same time.
+- A Lanelet2 file written by hand works if lanes that follow one another share the very nodes where they meet: bounds that end a hair apart load without complaint and then no route can be planned (`The planned route is empty`). A way may be shared by two lanes running opposite ways; the loader sorts out which way round each needs it.
+- Lanes with `location=urban`, `one_way=yes`, `subtype=road` and a `speed_limit`, bounded by `line_thin` ways (`virtual` through junctions), with `turn_direction` on the lanes through junctions of three or more arms, are enough to drive a grid of crossroads and T-junctions without lights or right-of-way rules, on the left or on the right. A dashed line tagged `lane_change=yes` between two lanes is enough for a lane change.
 
 ## Constraints
 

@@ -24,7 +24,7 @@ function carIn(state: CarState | null) {
     syncObjects: record("syncObjects"),
     showSignals: record("showSignals"),
   } satisfies Bridge;
-  const car = new Car(bridge, 50);
+  const car = new Car(bridge, 50, 0);
   car.state = state;
   return { car, calls, bridge };
 }
@@ -172,4 +172,40 @@ test("a disconnected taxi cannot be placed", async () => {
   const { car } = carIn(null);
 
   await expect(car.place(goal)).rejects.toThrow(NotReadyError);
+});
+
+test("a taxi put back on its route gets its plan again and is set off as it was", async () => {
+  const { car, calls, bridge } = carIn(driving);
+  await car.setDestination(goal);
+  await car.addWaypoint(via);
+  calls.length = 0;
+  bridge.stop.mockImplementation(async () => {
+    car.state = { ...routed, operationMode: "stop", motion: "stopped" };
+  });
+  bridge.clearRoute.mockImplementation(async () => {
+    car.state = { ...parked, autonomousAvailable: true };
+  });
+  bridge.setRoute.mockImplementation(async () => {
+    car.state = routed;
+  });
+
+  await car.putBack({ x: 9, y: 9, z: 0, yaw: 0 });
+
+  expect(bridge.initialize).toHaveBeenCalledWith({ x: 9, y: 9, z: 0, yaw: 0 });
+  expect(bridge.setRoute).toHaveBeenCalledWith({ goal, waypoints: [via] });
+  expect(bridge.engage).toHaveBeenCalledTimes(1);
+  expect(car.plan).toEqual({ goal, waypoints: [via] });
+});
+
+test("a taxi that was standing with a route is put back without being set off", async () => {
+  const { car, bridge } = carIn(routed);
+  await car.setDestination(goal);
+  bridge.clearRoute.mockImplementation(async () => {
+    car.state = parked;
+  });
+
+  await car.putBack({ x: 9, y: 9, z: 0, yaw: 0 });
+
+  expect(bridge.setRoute).toHaveBeenCalledWith({ goal, waypoints: [] });
+  expect(bridge.engage).not.toHaveBeenCalled();
 });

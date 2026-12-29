@@ -10,13 +10,18 @@ export class NotReadyError extends Error {}
 export class Car {
   state: CarState | null = null;
   plan: Plan | null = null;
+  /** Whether the taxi is being put back on its route, and should be given no other orders meanwhile. */
+  beingPutBack = false;
 
   private readonly bridge: Bridge;
   private readonly timeoutMs: number;
+  private readonly settleMs: number;
 
-  constructor(bridge: Bridge, timeoutMs = 15000) {
+  /** `settleMs` is how long a newly placed taxi is given to start finding itself before it is asked whether it has. */
+  constructor(bridge: Bridge, timeoutMs = 15000, settleMs = 1000) {
     this.bridge = bridge;
     this.timeoutMs = timeoutMs;
+    this.settleMs = settleMs;
   }
 
   /** Puts the taxi at a pose, wherever it was; any route it had is dropped. */
@@ -24,6 +29,36 @@ export class Car {
     this.connected();
     await this.clearRoute();
     await this.bridge.initialize(pose);
+  }
+
+  /**
+   * Puts a taxi that has left its route back at a pose on it, with the plan it had, and
+   * sets it off again if it was driving.
+   */
+  async putBack(pose: Pose) {
+    this.beingPutBack = true;
+    try {
+      await this.backOnRoute(pose);
+    } finally {
+      this.beingPutBack = false;
+    }
+  }
+
+  private async backOnRoute(pose: Pose) {
+    const plan = this.plan;
+    const wasDriving = this.connected().operationMode === "autonomous";
+    await this.place(pose);
+    await this.until((state) => state.routing === "unset", "the old route did not clear");
+    await new Promise((resolve) => setTimeout(resolve, this.settleMs));
+    await this.until(
+      (state) => state.localization === "initialized",
+      "the taxi did not find itself where it was put",
+    );
+    if (!plan) return;
+    await this.follow(plan);
+    if (!wasDriving) return;
+    await this.until((state) => state.routing === "set", "the route was not taken up again");
+    await this.go();
   }
 
   async setDestination(goal: Pose) {

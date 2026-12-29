@@ -55,11 +55,10 @@ In rough order.
 5. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
 6. **Polish.**
    - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
-   - A taxi stuck during a shift, at a dead end or after an emergency stop, cannot be rescued without ending the shift.
+   - A taxi stuck at a dead end during a shift cannot be rescued without ending the shift. One that has run off its route is put back by the server.
    - Traffic cars still overlap now and then where one follows another over the map's very short lanes, and they take no notice of stop lines.
    - Not yet seen working, only tested: two dispatched taxis sharing out passengers, a kerb-side drop-off and its arrow, and a drive with `ADDED_CROSSINGS` other than `all`.
    - The arrival estimate runs 15–20% short, and still reckons with the turn speeds from before the tuning.
-   - A taxi that Autoware has stopped in an emergency stays where it is with its route set and nothing on the page says why. It happens when the machine is too busy for Autoware's watchdogs; the server could notice and set it off again.
    - Whether `TIME_SCALE=2` should be the default, once it has been played with on more than one machine.
    - The taxi still takes junction turns at 11 to 14 km/h and comes to a full stop at the map's stop line.
    - Only the kerb-side doors should open.
@@ -129,6 +128,8 @@ Found on 2026-12-29:
 - The planning simulator needs no point cloud: without `pointcloud_map.pcd` the point cloud loader dies at start and everything else carries on, and the same trip takes the same time.
 - A Lanelet2 file written by hand works if lanes that follow one another share the very nodes where they meet: bounds that end a hair apart load without complaint and then no route can be planned (`The planned route is empty`). A way may be shared by two lanes running opposite ways; the loader sorts out which way round each needs it.
 - Lanes with `location=urban`, `one_way=yes`, `subtype=road` and a `speed_limit`, bounded by `line_thin` ways (`virtual` through junctions), with `turn_direction` on the lanes through junctions of three or more arms, are enough to drive a grid of crossroads and T-junctions without lights or right-of-way rules, on the left or on the right. A dashed line tagged `lane_change=yes` between two lanes is enough for a lane change.
+
+- What strands a taxi on a busy machine: while Autoware cannot keep up, the simulated car coasts on and leaves its lane; the emergency stop then leaves it metres off the road, where the planner reports `Ego is out of route` and no command moves it. Freezing the car's container for four seconds mid-drive (`docker pause`) reproduces it every time. Stopping and engaging again does nothing; putting the taxi back at the nearest point of its route and planning again does, and the server now does that by itself after three seconds.
 
 ## Constraints
 

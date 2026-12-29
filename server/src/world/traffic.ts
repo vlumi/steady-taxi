@@ -33,8 +33,10 @@ type Driver = {
 /** Something a driver must not run into: how far along which lane its near end is. */
 type Hazard = { laneId: number; along: number; vehicle: boolean };
 
-/** A driver this near the end of its lane is about to drive into the junction ahead. */
-const ABOUT_TO_ENTER = 30;
+/** A driver this many seconds from the end of its lane is about to drive into the junction ahead. */
+const ABOUT_TO_ENTER_S = 6;
+/** Vehicles within this many metres of where two lanes run into one take their turns there. */
+const MERGE_ZONE = 25;
 
 /**
  * Other cars: each follows its lane at the limit, picks a way at every branch,
@@ -49,6 +51,8 @@ export class Traffic {
   private nextSpawnAt = 0;
   private readonly lightOfLane: Map<number, number>;
   private readonly conflicts: Map<number, Set<number>>;
+  /** For a lane that several lanes run into, those lanes. */
+  private readonly mergingInto: Map<number, Set<number>>;
 
   private readonly graph: LaneGraph;
   private readonly nextId: () => number;
@@ -64,6 +68,12 @@ export class Traffic {
     this.nextId = nextId;
     this.random = random;
     this.conflicts = junctionConflicts(graph.lanes);
+    this.mergingInto = new Map();
+    for (const [laneId, nexts] of graph.successors) {
+      for (const next of nexts) {
+        this.mergingInto.set(next.id, (this.mergingInto.get(next.id) ?? new Set()).add(laneId));
+      }
+    }
     this.lightOfLane = new Map(
       lights.flatMap((light) => light.laneletIds.map((laneId) => [laneId, light.id])),
     );
@@ -137,9 +147,28 @@ export class Traffic {
     const stops = [
       ...ahead(driver.lane.id, -nose),
       ...(driver.next ? ahead(driver.next.id, toLaneEnd) : []),
+      ...this.mergingAhead(driver, hazards, toLaneEnd),
       ...(held ? [toLaneEnd + STANDING_GAP - 1] : []),
     ];
     return Math.min(LOOK_AHEAD, ...stops);
+  }
+
+  /**
+   * The room to vehicles on other lanes that run into the same lane ahead, as if they
+   * were in this one: whichever has its nose nearer the merge is ahead of the other.
+   */
+  private mergingAhead(driver: Driver, hazards: Hazard[], noseToMerge: number) {
+    const lanes = driver.next && this.mergingInto.get(driver.next.id);
+    if (!lanes || noseToMerge > MERGE_ZONE) return [];
+    return hazards.flatMap((hazard) => {
+      if (!hazard.vehicle || hazard.laneId === driver.lane.id || !lanes.has(hazard.laneId))
+        return [];
+      const tailToMerge = this.graph.lengths.get(hazard.laneId)! - hazard.along;
+      const theirNoseToMerge = tailToMerge - SIZES.car.length;
+      return tailToMerge <= MERGE_ZONE && theirNoseToMerge < noseToMerge
+        ? [Math.max(0, noseToMerge - tailToMerge)]
+        : [];
+    });
   }
 
   private heldAtLight(driver: Driver, closed: Set<number>) {
@@ -149,27 +178,32 @@ export class Traffic {
 
   /**
    * Whether a driver must wait before the junction ahead: a vehicle is on a lane that
-   * conflicts with its way through, or another driver free to go is nearer to such a lane.
+   * conflicts with its way through, or another driver free to go will reach such a lane sooner.
+   * A driver already in the junction gives way only to what is in its way, not to those
+   * still coming, or the two would wait for each other.
    */
   private givesWay(driver: Driver, hazards: Hazard[], closed: Set<number>) {
     const conflicting = driver.next && this.conflicts.get(driver.next.id);
     if (!conflicting || conflicting.size === 0) return false;
-    if (hazards.some((hazard) => hazard.vehicle && conflicting.has(hazard.laneId))) return true;
+    const inTheWay = (hazard: Hazard) =>
+      hazard.vehicle && hazard.laneId !== driver.lane.id && conflicting.has(hazard.laneId);
+    if (hazards.some(inTheWay)) return true;
 
-    const toJunction = this.toLaneEnd(driver);
+    if (driver.lane.junction) return false;
+    const mine = this.secondsToLaneEnd(driver);
     return this.drivers.some((other) => {
       if (other === driver || !other.next || !conflicting.has(other.next.id)) return false;
-      if (this.heldAtLight(other, closed)) return false;
-      const theirs = this.toLaneEnd(other);
+      if (other.lane.junction || this.heldAtLight(other, closed)) return false;
+      const theirs = this.secondsToLaneEnd(other);
       return (
-        theirs <= ABOUT_TO_ENTER &&
-        (theirs < toJunction || (theirs === toJunction && other.id < driver.id))
+        theirs <= ABOUT_TO_ENTER_S && (theirs < mine || (theirs === mine && other.id < driver.id))
       );
     });
   }
 
-  private toLaneEnd(driver: Driver) {
-    return this.lengthOf(driver.lane) - driver.along;
+  /** Reckoned at no less than the speed of a turn, so that a car standing far off is not expected soon. */
+  private secondsToLaneEnd(driver: Driver) {
+    return (this.lengthOf(driver.lane) - driver.along) / Math.max(driver.speed, TURN_SPEED);
   }
 
   private spawn(now: number, hazards: Hazard[]) {

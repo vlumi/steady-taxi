@@ -92,7 +92,7 @@ const advanceWorld = () => {
   const shown = signals.advance(now, wanted);
   footfall.tick(now);
   world.tick(now);
-  traffic.tick(now, shown, [...world.objects, ...fleet.positions]);
+  traffic.tick(now, shown, world.objects, fleet.positions);
   return { objects: [...world.objects, ...traffic.objects], signals: shown };
 };
 keepFleetInformed(advanceWorld, fleet, config.worldSyncMs, log);

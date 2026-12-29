@@ -293,6 +293,15 @@ main {
   font-size: 0.9rem;
 }
 
+.zone .facing {
+  fill: none;
+  stroke: var(--zone, var(--ink));
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
 .zone circle {
   fill: var(--zone, var(--ink));
   fill-opacity: 0.12;

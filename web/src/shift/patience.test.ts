@@ -11,6 +11,8 @@ const ride: Ride = {
   requestedAt: 1000,
   expiresAt: 5000,
   fare: 5,
+  hurried: false,
+  dropoffHeading: null,
 };
 
 test("patience runs from all to none over the wait", () => {

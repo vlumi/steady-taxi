@@ -14,6 +14,7 @@ export function RideMarkers({ shift, now }: { shift: ShiftState; now: number }) 
             radius={shift.zoneRadius}
             kind="dropoff"
             label="↓"
+            facing={ride.dropoffHeading}
           />
         ) : (
           <WaitingRide key={ride.id} ride={ride} radius={shift.zoneRadius} now={now} />
@@ -34,8 +35,19 @@ function WaitingRide({ ride, radius, now }: { ride: Ride; radius: number; now: n
         x2={ride.dropoff.x}
         y2={-ride.dropoff.y}
       />
-      <Zone at={ride.dropoff} radius={radius} kind="dropoff later" label={String(ride.id)} />
-      <Zone at={ride.pickup} radius={radius} kind={`pickup ${level}`} label={String(ride.id)} />
+      <Zone
+        at={ride.dropoff}
+        radius={radius}
+        kind="dropoff later"
+        label={String(ride.id)}
+        facing={ride.dropoffHeading}
+      />
+      <Zone
+        at={ride.pickup}
+        radius={radius}
+        kind={`pickup ${level}`}
+        label={ride.hurried ? `${ride.id}!` : String(ride.id)}
+      />
     </>
   );
 }
@@ -45,16 +57,26 @@ function Zone({
   radius,
   kind,
   label,
+  facing,
 }: {
   at: Point;
   radius: number;
   kind: string;
   label: string;
+  /** The way the taxi must face to serve the zone, in radians, when it matters. */
+  facing?: number | null;
 }) {
   const fontSize = useMetresFor(13);
   return (
     <g className={`zone ${kind}`} transform={`translate(${at.x} ${-at.y})`}>
       <circle r={radius} />
+      {facing != null && (
+        <path
+          className="facing"
+          transform={`rotate(${(-facing * 180) / Math.PI})`}
+          d={`M ${radius * 0.45} ${-radius * 0.3} L ${radius * 0.85} 0 L ${radius * 0.45} ${radius * 0.3}`}
+        />
+      )}
       <text fontSize={fontSize} dy={fontSize * 0.35}>
         {label}
       </text>

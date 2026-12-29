@@ -138,3 +138,101 @@ test("turning traffic off clears the road", () => {
 
   expect(cars.objects).toEqual([]);
 });
+
+test("at a crossroads without lights the cars take turns instead of meeting in the middle", () => {
+  const crossing = (
+    id: number,
+    from: [number, number],
+    to: [number, number],
+    junction: boolean,
+  ): RoadLanelet => ({
+    ...lane(id, 0, 0),
+    centerline: [
+      { x: from[0], y: from[1], z: 0 },
+      { x: to[0], y: to[1], z: 0 },
+    ],
+    junction,
+  });
+  // Eastbound through lanes 1, 2, 3; northbound through 4, 5, 6; they cross at (110, 0).
+  const crossroads = [
+    crossing(1, [0, 0], [100, 0], false),
+    crossing(2, [100, 0], [120, 0], true),
+    crossing(3, [120, 0], [220, 0], false),
+    crossing(4, [110, -85], [110, -10], false),
+    crossing(5, [110, -10], [110, 10], true),
+    crossing(6, [110, 10], [110, 110], false),
+  ];
+  let draws = 0;
+  const cars = new Traffic(laneGraphOf(crossroads), [], idSource(), () => (draws++ % 2) / 2);
+  cars.level = "heavy";
+  const left = { east: false, north: false };
+  let nearest = Infinity;
+
+  for (let ms = 0; ms <= 180_000; ms += 200) {
+    cars.tick(ms, [], []);
+    const on = cars.objects;
+    left.east ||= on.some((car) => car.x > 150);
+    left.north ||= on.some((car) => car.y > 50);
+    for (const a of on)
+      for (const b of on)
+        if (a.id < b.id) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  expect(left).toEqual({ east: true, north: true });
+  expect(nearest).toBeGreaterThan(2.5);
+});
+
+test("a car gives way to a taxi crossing its way through the junction", () => {
+  const sideRoad: RoadLanelet = {
+    ...lane(4, 0, 0),
+    centerline: [
+      { x: 110, y: -10, z: 0 },
+      { x: 110, y: 10, z: 0 },
+    ],
+    junction: true,
+  };
+  const through = { ...lane(2, 100, 120), junction: true };
+  const cars = new Traffic(
+    laneGraphOf([lane(1, 0, 100), through, lane(3, 120, 220), sideRoad]),
+    [],
+    idSource(),
+    () => 0,
+  );
+  cars.level = "light";
+  const taxi = [{ x: 110, y: -5 }];
+
+  for (let ms = 0; ms <= 30_000; ms += 200) cars.tick(ms, [], [], taxi);
+  expect(Math.max(...xs(cars))).toBeLessThan(100);
+
+  for (let ms = 30_200; ms <= 40_000; ms += 200) cars.tick(ms, [], []);
+  expect(Math.max(...xs(cars))).toBeGreaterThan(120);
+});
+
+test("where two lanes run into one the cars take turns", () => {
+  const from = (id: number, start: [number, number], end: [number, number]): RoadLanelet => ({
+    ...lane(id, 0, 0),
+    centerline: [
+      { x: start[0], y: start[1], z: 0 },
+      { x: end[0], y: end[1], z: 0 },
+    ],
+  });
+  // Lane 2 is shorter by what a car covers between one entering and the next, so they meet.
+  const merge = [from(1, [0, 0], [100, 0]), from(2, [26.2, -10], [100, 0]), lane(3, 100, 300)];
+  let draws = 0;
+  const cars = new Traffic(laneGraphOf(merge), [], idSource(), () => (draws++ % 2) / 2);
+  cars.level = "heavy";
+  let nearest = Infinity;
+  let through = 0;
+
+  for (let ms = 0; ms <= 120_000; ms += 200) {
+    cars.tick(ms, [], []);
+    const beyond = cars.objects.filter((car) => car.x > 100);
+    through = Math.max(through, beyond.length);
+    for (const a of beyond)
+      for (const b of beyond)
+        if (a.id < b.id) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  expect(through).toBeGreaterThan(3);
+  expect(nearest).toBeGreaterThan(4.4);
+});

@@ -81,3 +81,14 @@ export function insidePolygon({ x, y }: Point, polygon: Point[]) {
   }
   return inside;
 }
+
+/** Whether two polylines cross one another anywhere. */
+export function linesCross(a: Point[], b: Point[]) {
+  const side = (p: Point, q: Point, r: Point) =>
+    (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const segmentsCross = (p1: Point, p2: Point, q1: Point, q2: Point) =>
+    side(p1, p2, q1) * side(p1, p2, q2) < 0 && side(q1, q2, p1) * side(q1, q2, p2) < 0;
+  return a
+    .slice(1)
+    .some((end, i) => b.slice(1).some((other, j) => segmentsCross(a[i]!, end, b[j]!, other)));
+}

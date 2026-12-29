@@ -5,7 +5,7 @@ import type { RoadMap, StreamMessage } from "@steady-taxi/protocol";
 import { expect, test } from "vitest";
 import { Recorder } from "./recorder.ts";
 
-const roadMap: RoadMap = { lanelets: [], crossings: [], trafficLights: [] };
+const roadMap: RoadMap = { lanelets: [], crossings: [], trafficLights: [], stopLines: [] };
 const message = { taxis: [], traffic: "none" } as Partial<StreamMessage> as StreamMessage;
 
 const START = Date.UTC(2026, 11, 28, 12, 30, 5);

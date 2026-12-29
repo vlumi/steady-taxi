@@ -1,0 +1,123 @@
+import type { Journey, Pose } from "@steady-taxi/protocol";
+import type { FastifyBaseLogger } from "fastify";
+import { type Car, isFree, NotReadyError } from "./car.ts";
+import type { Fleet } from "./fleet.ts";
+
+/** Seconds a taxi must have stood free before it is sent on, so that whoever it stopped for can begin boarding. */
+const SETTLE_S = 2;
+/** Seconds before a stop the taxi could not be routed to is tried again. */
+const RETRY_S = 8;
+
+/**
+ * Each taxi's stops still to come, in order. A taxi with somewhere to go sets off by itself,
+ * and on arriving goes on to its next stop, unless it is being held.
+ */
+export class Journeys {
+  private readonly stops = new Map<number, Pose[]>();
+  private readonly held = new Set<number>();
+  /** Orders on their way to a taxi, which is given no other until they are through. */
+  private readonly ordered = new Map<number, Promise<void>>();
+  private readonly freeSince = new Map<number, number>();
+
+  private readonly fleet: Fleet;
+  private readonly isBusy: (taxi: number) => boolean;
+  private readonly log: FastifyBaseLogger;
+
+  /** `isBusy` tells of a taxi that is not to be sent anywhere just now. */
+  constructor(fleet: Fleet, isBusy: (taxi: number) => boolean, log: FastifyBaseLogger) {
+    this.fleet = fleet;
+    this.isBusy = isBusy;
+    this.log = log;
+  }
+
+  of(taxi: number): Journey {
+    return { stops: this.stops.get(taxi) ?? [], held: this.held.has(taxi) };
+  }
+
+  addStop(taxi: number, stop: Pose) {
+    if (this.fleet.car(taxi).state?.localization !== "initialized") {
+      throw new NotReadyError("place the taxi first");
+    }
+    this.stops.set(taxi, [...this.of(taxi).stops, stop]);
+  }
+
+  removeLastStop(taxi: number) {
+    this.stops.set(taxi, this.of(taxi).stops.slice(0, -1));
+  }
+
+  /** Stops the taxi where it is, to stay until it is let go on. */
+  async hold(taxi: number) {
+    const car = this.fleet.car(taxi);
+    this.held.add(taxi);
+    await this.ordered.get(taxi);
+    await car.stop();
+  }
+
+  resume(taxi: number) {
+    this.fleet.car(taxi);
+    this.held.delete(taxi);
+  }
+
+  /** Drops everything the taxi was going to do, its present route too. */
+  async clear(taxi: number) {
+    await this.startingAfresh(taxi, (car) => car.clearRoute());
+  }
+
+  /** Puts the taxi somewhere else, with nothing left to do. */
+  async place(taxi: number, pose: Pose) {
+    await this.startingAfresh(taxi, (car) => car.place(pose));
+  }
+
+  private async startingAfresh(taxi: number, act: (car: Car) => Promise<void>) {
+    const car = this.fleet.car(taxi);
+    this.stops.delete(taxi);
+    this.held.delete(taxi);
+    await this.ordered.get(taxi);
+    await this.order(taxi, () => act(car));
+  }
+
+  tick(now: number) {
+    for (const { id, car } of this.fleet.taxis) {
+      const state = car.state;
+      const idle = state && !car.beingPutBack && !this.isBusy(id) && !this.held.has(id);
+      if (!idle || !isFree(state)) this.freeSince.delete(id);
+      else if (!this.freeSince.has(id)) this.freeSince.set(id, now);
+      if (!idle || this.ordered.has(id)) continue;
+
+      if (state.routing === "set" && state.operationMode !== "autonomous") {
+        this.order(id, () => car.go()).catch(this.warn(id, "set off"));
+        continue;
+      }
+      const [next] = this.of(id).stops;
+      if (!next || !isFree(state)) continue;
+      if (now - this.freeSince.get(id)! < SETTLE_S * 1000) continue;
+
+      this.order(id, async () => {
+        try {
+          await car.setDestination(next);
+        } catch (error) {
+          this.freeSince.set(id, now + (RETRY_S - SETTLE_S) * 1000);
+          throw error;
+        }
+        this.freeSince.delete(id);
+        this.stops.set(
+          id,
+          this.of(id).stops.filter((stop) => stop !== next),
+        );
+      }).catch(this.warn(id, "head for its next stop"));
+    }
+  }
+
+  private order(taxi: number, act: () => Promise<void>) {
+    const done = act().finally(() => this.ordered.delete(taxi));
+    this.ordered.set(
+      taxi,
+      done.catch(() => {}),
+    );
+    return done;
+  }
+
+  private warn(taxi: number, what: string) {
+    return (error: unknown) => this.log.warn({ err: error, taxi }, `the taxi could not ${what}`);
+  }
+}

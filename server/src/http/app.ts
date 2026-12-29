@@ -15,7 +15,8 @@ import type {
 } from "@steady-taxi/protocol";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { CommandError } from "../car/bridge.ts";
-import { NotReadyError, type Car } from "../car/car.ts";
+import { NotReadyError } from "../car/car.ts";
+import type { Journeys } from "../car/journeys.ts";
 import { UnknownTaxiError, type Fleet } from "../car/fleet.ts";
 import { estimateArrival } from "../car/eta.ts";
 import type { GameClock } from "../clock.ts";
@@ -46,6 +47,7 @@ export type AppOptions = {
   };
   clock: GameClock;
   fleet: Fleet;
+  journeys: Journeys;
   shift: Shift;
   round: Round;
   dispatcher: Dispatcher;
@@ -96,6 +98,7 @@ export async function buildApp({
   city,
   clock,
   fleet,
+  journeys,
   shift,
   round,
   dispatcher,
@@ -169,37 +172,40 @@ export async function buildApp({
     properties: { id: { type: "integer" } },
   };
 
-  const onLaneClick = (action: string, act: (car: Car, pose: Pose) => Promise<void>) =>
+  const onLaneClick = (action: string, act: (taxi: number, pose: Pose) => Promise<void>) =>
     app.post<TaxiParams & { Body: ClickRequest }>(
       `/api/taxis/:id/${action}`,
       { schema: { params: taxiParams, body: point } },
       async (request) => {
         const pose = lanePoseAt(request.body);
-        await act(fleet.car(request.params.id), pose);
+        fleet.car(request.params.id);
+        await act(request.params.id, pose);
         request.log.info({ taxi: request.params.id, pose }, action);
         return pose;
       },
     );
-  onLaneClick("position", async (car, pose) => {
+  onLaneClick("position", async (taxi, pose) => {
+    const car = fleet.car(taxi);
     if (shift.snapshot.running && car.state?.localization === "initialized") {
       throw new NotReadyError("a taxi cannot be moved during a shift");
     }
-    await car.place(pose);
+    await journeys.place(taxi, pose);
   });
-  onLaneClick("destination", (car, pose) => car.setDestination(pose));
-  onLaneClick("waypoints", (car, pose) => car.addWaypoint(pose));
+  onLaneClick("stops", async (taxi, pose) => journeys.addStop(taxi, pose));
+  onLaneClick("waypoints", (taxi, pose) => fleet.car(taxi).addWaypoint(pose));
 
   const onTaxiCommand = (
     method: "POST" | "DELETE",
     action: string,
-    act: (car: Car) => Promise<void>,
+    act: (taxi: number) => Promise<void>,
   ) =>
     app.route<TaxiParams>({
       method,
       url: `/api/taxis/:id/${action}`,
       schema: { params: taxiParams },
       handler: async (request, reply) => {
-        await act(fleet.car(request.params.id));
+        fleet.car(request.params.id);
+        await act(request.params.id);
         request.log.info({ taxi: request.params.id }, `${method} ${action}`);
         reply.status(204);
       },
@@ -223,9 +229,10 @@ export async function buildApp({
       reply.status(204);
     },
   );
-  onTaxiCommand("POST", "go", (car) => car.go());
-  onTaxiCommand("POST", "stop", (car) => car.stop());
-  onTaxiCommand("DELETE", "route", (car) => car.clearRoute());
+  onTaxiCommand("POST", "go", async (taxi) => journeys.resume(taxi));
+  onTaxiCommand("POST", "stop", (taxi) => journeys.hold(taxi));
+  onTaxiCommand("DELETE", "stops/last", async (taxi) => journeys.removeLastStop(taxi));
+  onTaxiCommand("DELETE", "route", (taxi) => journeys.clear(taxi));
 
   const onCommand = (method: "POST" | "DELETE", path: string, act: () => Promise<void>) =>
     app.route({
@@ -359,6 +366,7 @@ export async function buildApp({
         id,
         car: car.state,
         plan: car.plan,
+        journey: journeys.of(id),
         eta: car.state && estimateArrival(car.state, laneletsById),
         dispatched: dispatcher.drives(id),
       })),

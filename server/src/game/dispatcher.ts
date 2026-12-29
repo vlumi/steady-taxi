@@ -1,5 +1,6 @@
-import type { CarState, Point, Pose, Ride } from "@steady-taxi/protocol";
+import type { Point, Pose, Ride } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
+import { isFree } from "../car/car.ts";
 import type { Fleet } from "../car/fleet.ts";
 import type { DrivingDistance, Shift } from "./shift.ts";
 
@@ -141,15 +142,4 @@ export class Dispatcher {
       .catch((error: unknown) => this.log.warn({ err: error, taxi }, "could not set the taxi off"))
       .finally(() => this.ordered.delete(taxi));
   }
-}
-
-/** Placed, standing, and neither driving a route nor about to. */
-function isFree(car: CarState) {
-  return (
-    car.localization === "initialized" &&
-    car.pose !== null &&
-    car.operationMode !== "autonomous" &&
-    car.motion === "stopped" &&
-    (car.routing === "unset" || car.routing === "arrived")
-  );
 }

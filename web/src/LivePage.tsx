@@ -1,6 +1,6 @@
-import type { Point, Pose, RoadMap } from "@steady-taxi/protocol";
-import { useEffect, useState } from "react";
-import { fetchRoadMap, startRecording, stopRecording, useStream } from "./api.ts";
+import type { Point, Pose } from "@steady-taxi/protocol";
+import { useState } from "react";
+import { startRecording, stopRecording, useRoadMap, useStream } from "./api.ts";
 import { ControlPanel } from "./controls/ControlPanel.tsx";
 import { TOOLS, type Tool } from "./controls/tools.ts";
 import { GoalMarker, WaypointMarker } from "./map/markers.tsx";
@@ -16,21 +16,17 @@ import { ParkedCarMarker, PedestrianMarker } from "./world/ObjectMarkers.tsx";
 
 /** The sandbox itself: the live taxi and the tools that act on it. */
 export function LivePage() {
-  const [roadMap, setRoadMap] = useState<RoadMap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tool>("destination");
   const [pointer, setPointer] = useState<Point | null>(null);
   const [selected, setSelected] = useState(1);
   const view = useViewSwitches();
   const message = useStream();
-  const { clock, taxis, shift, objects, footfall, signals, traffic, recording } = message;
+  const { city, clock, taxis, shift, objects, recording } = message;
+  const roadMap = useRoadMap(city.startedAt);
   const taxi = taxis.find((other) => other.id === selected) ?? taxis[0] ?? null;
   const car = taxi?.car ?? null;
   const plan = taxi?.plan ?? null;
-
-  useEffect(() => {
-    fetchRoadMap().then(setRoadMap, (cause: Error) => setError(cause.message));
-  }, []);
 
   const placed = car?.localization === "initialized";
   const tool =
@@ -81,9 +77,6 @@ export function LivePage() {
         shiftRunning={shift.running}
         onPickTaxi={setSelected}
         obstacles={objects.filter((object) => object.placed).length}
-        footfall={footfall}
-        traffic={traffic}
-        signalsEnabled={signals.length > 0}
         tool={tool}
         onPick={setPicked}
         run={run}

@@ -6,7 +6,7 @@ type Props<T> = {
 };
 
 /** A titled row of buttons of which one is chosen. */
-export function ChoiceRow<T extends string | boolean>({
+export function ChoiceRow<T extends string | boolean | number>({
   title,
   options,
   chosen,

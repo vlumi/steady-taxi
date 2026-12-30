@@ -246,6 +246,19 @@ export class Shift {
     });
   }
 
+  /** A taxi is gone, and whoever was riding in it with it. */
+  abandon(taxi: number) {
+    this.poses.delete(taxi);
+    this.standing.delete(taxi);
+    this.setBoarding(taxi, false);
+    const lost = this.state.rides.filter((ride) => ride.taxi === taxi);
+    if (lost.length === 0) return;
+    this.update({
+      rides: this.state.rides.filter((ride) => !lost.includes(ride)),
+      missed: this.state.missed + lost.length,
+    });
+  }
+
   private expire(now: number) {
     const gaveUp = this.state.rides.filter(
       (ride) => ride.status === "waiting" && ride.expiresAt <= now,

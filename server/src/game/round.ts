@@ -43,6 +43,8 @@ export class Round {
   private someReadySince: number | null = null;
   private results: PlayerResult[] = [];
   private nextId = 1;
+  /** The name of the player each taxi was brought for, of those brought for somebody. */
+  private readonly broughtFor = new Map<number, string>();
 
   private readonly hooks: Hooks;
   private readonly timing: RoundTiming;
@@ -63,15 +65,36 @@ export class Round {
     };
   }
 
-  /** Adds a player, with the first taxi nobody has taken if there is one. */
+  /** A taxi has joined the fleet; one brought for a player by name goes to that player, now or when they join. */
+  taxiJoined(taxi: number, owner?: string) {
+    if (!owner) return;
+    this.broughtFor.set(taxi, owner);
+    const player = this.players.find((other) => sameName(other.name, owner));
+    if (player) this.take(player.id, taxi);
+  }
+
+  taxiLeft(taxi: number) {
+    this.broughtFor.delete(taxi);
+    this.change((player) => {
+      const taxis = player.taxis.filter((other) => other !== taxi);
+      return { ...player, taxis, ready: player.ready && taxis.length > 0 };
+    });
+  }
+
+  /**
+   * Adds a player, with the taxis brought for them. One for whom none was brought gets the
+   * first taxi that nobody has taken and that was brought for nobody, if there is one.
+   */
   join(name: string): Player {
     const taken = new Set(this.players.map((player) => player.color));
-    const [free] = this.freeTaxis();
+    const free = this.freeTaxis();
+    const own = free.filter((taxi) => sameName(this.broughtFor.get(taxi), name));
+    const anyones = free.filter((taxi) => !this.broughtFor.has(taxi)).slice(0, 1);
     const player: Player = {
       id: this.nextId++,
       name,
       color: COLORS.find((color) => !taken.has(color)) ?? COLORS[0]!,
-      taxis: free === undefined ? [] : [free],
+      taxis: own.length > 0 ? own : anyones,
       ready: false,
     };
     this.players = [...this.players, player];
@@ -196,6 +219,10 @@ export class Round {
     if (!player) throw new UnknownPlayerError(`there is no player ${id}`);
     return player;
   }
+}
+
+function sameName(a: string | undefined, b: string) {
+  return a?.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 /** Each player's takings, best first, and after them what taxis nobody had taken brought in. */

@@ -1,0 +1,16 @@
+{
+  "name": "@steady-taxi/agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@steady-taxi/protocol": "*",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

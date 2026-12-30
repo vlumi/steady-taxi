@@ -34,6 +34,7 @@ import type { Signals } from "../world/signals.ts";
 import type { Traffic } from "../world/traffic.ts";
 import type { World } from "../world/world.ts";
 import { Recorder, RECORDING_NAME } from "../recording/recorder.ts";
+import { registerCarRoutes, type CarRoutesOptions } from "./carRoutes.ts";
 import { registerRoundRoutes } from "./roundRoutes.ts";
 
 export type AppOptions = {
@@ -47,6 +48,8 @@ export type AppOptions = {
   };
   clock: GameClock;
   fleet: Fleet;
+  /** How cars become taxis of the fleet; absent when none can. */
+  cars?: CarRoutesOptions;
   journeys: Journeys;
   shift: Shift;
   round: Round;
@@ -70,10 +73,9 @@ class OffRoadError extends Error {}
 const CITY_SETTINGS = {
   type: "object",
   additionalProperties: false,
-  required: ["map", "taxis", "timeScale", "speedLimitFactor", "speedLimitFloor", "addedCrossings"],
+  required: ["map", "timeScale", "speedLimitFactor", "speedLimitFloor", "addedCrossings"],
   properties: {
     map: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-    taxis: { type: "integer", minimum: 1, maximum: 4 },
     timeScale: { type: "number", minimum: 1, maximum: 4 },
     speedLimitFactor: { type: "number", minimum: 0.5, maximum: 3 },
     speedLimitFloor: { type: "number", minimum: 0, maximum: 60 },
@@ -98,6 +100,7 @@ export async function buildApp({
   city,
   clock,
   fleet,
+  cars,
   journeys,
   shift,
   round,
@@ -244,6 +247,7 @@ export async function buildApp({
         reply.status(204);
       },
     });
+  if (cars) registerCarRoutes(app, cars);
   registerRoundRoutes(app, round, clock.now);
   onCommand("DELETE", "/api/shift", async () => shift.end(clock.now()));
 

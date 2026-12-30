@@ -146,7 +146,6 @@ const DISCONNECTED: StreamMessage = {
   city: {
     settings: {
       map: "",
-      taxis: 0,
       timeScale: 1,
       speedLimitFactor: 1,
       speedLimitFloor: 0,

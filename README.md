@@ -15,12 +15,28 @@ npm install
 npm start
 ```
 
-This builds the page, starts the car, waits until its Autoware stack answers and serves the page at <http://127.0.0.1:3000>. `npm stop` shuts every car down.
+This builds the page, starts the city and serves its pages at <http://127.0.0.1:3000>, and starts this machine's own car, which links itself to the city as a taxi once its Autoware stack answers. `npm stop` shuts down every car on the machine.
+
+### A city on one machine, cars on the others
+
+The city and the cars are separate programs. The city holds the map, the traffic, the lights, the passengers and the round, and passes data between the players; every car runs on the machine of the player who brings it.
+
+```sh
+npm run city                                              # on the machine that hosts the city
+npm run car -- --city http://192.168.1.20:3000 --name Ann # on each player's machine
+```
+
+- `npm run city` starts the city alone and listens on every network interface, so that others can reach it. It needs Node.js and no Docker.
+- `npm run car` fetches the city's map, starts a car on it and links it to the city. `--name` is the name its player joins with: the taxi is theirs when they do. `--taxis 2` brings two. The player then opens the city's address in a browser and joins.
+- When the city starts again with another map or speed of time, every linked car fetches the new map and starts again by itself.
+- A car whose link drops stays in the fleet for half a minute, and is the same taxi when it comes back.
+
+A player's machine needs Docker, the Autoware image, and about two processor cores and 2 GB of memory for each taxi; the city's needs next to nothing. Nothing checks who is who: anybody who can reach the city can join, link a car and change the settings.
 
 There are two pages, and any number of browsers can have them open at once; each sees what the others change.
 
 - <http://127.0.0.1:3000> is where a taxi is driven from.
-- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the map, the number of taxis, the speed of time, the speed limits and the added zebra crossings.
+- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings: the traffic, the pedestrians and the lights, which change at once, and under **What the cars start with** the map, the speed of time, the speed limits and the added zebra crossings.
 
 The cars take that second group in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. The choice is saved in `settings.json` and used from then on, in place of the environment variables below. The traffic, pedestrians, lights and the round's level are kept there too, so the city starts the way it was left.
 
@@ -43,11 +59,9 @@ On the city's page, **Other traffic** puts cars on the road, light or heavy. The
 
 The game is played in rounds, which the city runs. On the taxi page you join with a name and get a colour and a taxi; place it on the map and press **Ready**. When everyone who has joined is ready, a countdown starts the shift. After it the results stand for half a minute, and then the lobby opens for the next round. A player can take any taxi nobody has, give one up, and hand one to the dispatcher. On the city's page the level of the next shift is chosen, and the city can be told to take these steps by hand instead.
 
-Several people can play from their own browsers on one machine's taxis: start with `HOST=0.0.0.0` and as many taxis as there are players, and open the page from the other computers by the machine's address.
-
 In a shift passengers ask for rides, each with a numbered pickup circle and a fainter drop-off circle. Stop the taxi inside a pickup circle to take the passenger aboard, then inside their drop-off circle to set them down and earn the fare. Any lane inside the circle will do, so it pays to arrive facing the way the next ride needs. The doors open while a passenger gets in or out. Passengers lose patience, tip for a prompt pickup, and give up if left waiting; the taxi carries one at a time.
 
-It needs Node.js 26 and Docker. The first start downloads Autoware's sample map (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large; set `MAP_PATH` to use another map directory. The car has no perception: it sees only the obstacles the sandbox places.
+It needs Node.js 26, and Docker wherever a car runs. The first start downloads Autoware's sample map (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large; set `MAP_PATH` to use another map directory. The car has no perception: it sees only the obstacles the sandbox places.
 
 ## Recording and replaying
 
@@ -67,35 +81,37 @@ The city's page lists the maps to choose from:
 
 ## Settings
 
-The environment sets what the city starts with the first time. `MAP`, `TAXIS`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
+The environment sets what the city starts with the first time. `MAP`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
 
-| Variable             | Default                     | Meaning                                                                                                   |
-| -------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `PORT`, `HOST`       | `3000`, `127.0.0.1`         | Where the web app listens                                                                                 |
-| `MAPS_DIR`           | `~/autoware_data/maps`      | The library: one directory per map                                                                        |
-| `MAP`                | `sample-map-planning`       | The name of the map in the library to start on                                                            |
-| `MAP_PATH`           |                             | A map directory to use whatever the library holds                                                         |
-| `TAXIS`              | `1`                         | How many taxis to start and serve                                                                         |
-| `ADDED_CROSSINGS`    | `all`                       | Which junctions get a zebra crossing the map lacks: `all`, `unsignalled` (those without lights) or `none` |
-| `TIME_SCALE`         | `1`                         | How many times faster than real time everything runs                                                      |
-| `SPEED_LIMIT_FACTOR` | `1.67`                      | What the map's speed limits are multiplied by                                                             |
-| `SPEED_LIMIT_FLOOR`  | `30`                        | The lowest speed limit, in km/h, any lane is left with                                                    |
-| `BRIDGE_URLS`        | one per taxi from port 8765 | The taxis' bridges, comma-separated, if they are elsewhere                                                |
-| `MAX_SNAP_DISTANCE`  | `10`                        | How far, in metres, a click may be from a lane                                                            |
-| `SETTINGS_FILE`      | `settings.json`             | Where the settings changed from the city's page are kept                                                  |
-| `RECORDINGS_DIR`     | `recordings`                | Where recordings are written                                                                              |
-| `LOG_LEVEL`          | `info`                      | Log level of the web app                                                                                  |
+| Variable             | Default                | Meaning                                                                                                   |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `PORT`, `HOST`       | `3000`, `127.0.0.1`    | Where the web app listens                                                                                 |
+| `MAPS_DIR`           | `~/autoware_data/maps` | The library: one directory per map                                                                        |
+| `MAP`                | `sample-map-planning`  | The name of the map in the library to start on                                                            |
+| `MAP_PATH`           |                        | A map directory to use whatever the library holds                                                         |
+| `ADDED_CROSSINGS`    | `all`                  | Which junctions get a zebra crossing the map lacks: `all`, `unsignalled` (those without lights) or `none` |
+| `TIME_SCALE`         | `1`                    | How many times faster than real time everything runs                                                      |
+| `SPEED_LIMIT_FACTOR` | `1.67`                 | What the map's speed limits are multiplied by                                                             |
+| `SPEED_LIMIT_FLOOR`  | `30`                   | The lowest speed limit, in km/h, any lane is left with                                                    |
+| `CAR_GRACE_S`        | `30`                   | How long a taxi whose car has lost its link is kept for it to come back                                   |
+| `MAX_SNAP_DISTANCE`  | `10`                   | How far, in metres, a click may be from a lane                                                            |
+| `SETTINGS_FILE`      | `settings.json`        | Where the settings changed from the city's page are kept                                                  |
+| `RECORDINGS_DIR`     | `recordings`           | Where recordings are written                                                                              |
+| `LOG_LEVEL`          | `info`                 | Log level of the web app                                                                                  |
+
+The car agent takes `--city` (or `CITY`, default `http://127.0.0.1:3000`), `--name` (`PLAYER`), `--taxis` (`TAXIS`, default 1) and `--slot` (`SLOT`, default 1), the first of the slots its cars take on the machine, for when other cars already run there. `npm start` passes `TAXIS` on to its own agent.
 
 ## Layout
 
 ```
 sim/compose.yaml      one car: the planning simulator, headless, and its bridge
-sim/up.sh             starts one car per taxi
+sim/down.sh           stops every car on the machine
 sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
 sim/car/              changes to Autoware's planning parameters, applied when the car starts
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
 sim/clock/            the clock the car runs on when time is sped up
-protocol/             types shared by the server and the page
+protocol/             types shared by the city, its pages and the cars
+agent/                runs a machine's cars and links them to a city
 server/               Node back end: reads the map, drives the car, runs the shift and the world around the taxi
 web/                  React page: draws the map, the taxi and its route
 tools/poses.py        reads a Lanelet2 map and prints lanelets in the map's local coordinates

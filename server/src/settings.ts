@@ -5,7 +5,6 @@ import type { Config } from "./config.ts";
 /** The environment variable each of the city's settings is started with. */
 const VARIABLES: Record<keyof CitySettings, string> = {
   map: "MAP",
-  taxis: "TAXIS",
   timeScale: "TIME_SCALE",
   speedLimitFactor: "SPEED_LIMIT_FACTOR",
   speedLimitFloor: "SPEED_LIMIT_FLOOR",
@@ -28,7 +27,6 @@ type Saved = { start?: Partial<CitySettings>; live?: Partial<LiveSettings> };
 export function settingsOf(config: Config): CitySettings {
   return {
     map: config.map,
-    taxis: config.bridgeUrls.length,
     timeScale: config.timeScale,
     speedLimitFactor: config.speedLimits.factor,
     speedLimitFloor: config.speedLimits.atLeast,

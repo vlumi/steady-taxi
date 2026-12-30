@@ -190,11 +190,10 @@ export type MapInfo = {
   problems: string[];
 };
 
-/** What the city is started with. Changing any of it starts the cars again. */
+/** What the city is started with. Changing any of it starts the city and the cars again. */
 export type CitySettings = {
   /** The name of the map in the library. */
   map: string;
-  taxis: number;
   /** How many times faster than real time everything runs. */
   timeScale: number;
   /** What the map's speed limits are multiplied by, and the lowest, in km/h, any lane is left with. */
@@ -254,3 +253,4 @@ export type FootfallLevel = "none" | "some" | "many";
 export type ClickRequest = Point;
 
 export type ErrorResponse = { error: string };
+export * from "./carLink.ts";

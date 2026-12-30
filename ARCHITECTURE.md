@@ -8,53 +8,81 @@ Each taxi is a complete [Autoware](https://autoware.org) self-driving stack runn
 
 ## From far away
 
-There are three layers: a web page, one Node server, and one pair of containers per taxi.
+There are three layers: web pages, one city, and the cars. They can all be on one machine, or the city on one and each player's cars on their own.
 
 ```mermaid
 flowchart LR
-  subgraph Browser
-    page["Web page<br/>(React)"]
+  subgraph Browsers
+    page["Web pages<br/>(React)"]
   end
 
-  subgraph Host["Your machine"]
-    server["Server<br/>(Node)"]
-    map[("Map directory<br/>Lanelet2 file")]
+  subgraph CityHost["The city's machine"]
+    server["City server<br/>(Node)"]
+    map[("Map library<br/>Lanelet2 files")]
   end
 
-  subgraph Taxi1["Taxi 1 (containers)"]
+  subgraph Player1["A player's machine"]
+    agent1["Car agent<br/>(Node)"]
     bridge1["Bridge"]
     autoware1["Autoware<br/>planning simulator"]
   end
 
-  subgraph Taxi2["Taxi 2 (containers)"]
-    bridge2["Bridge"]
-    autoware2["Autoware<br/>planning simulator"]
+  subgraph Player2["Another player's machine"]
+    agent2["Car agent"]
+    car2["Bridge and Autoware"]
   end
 
   page -- "clicks and buttons (HTTP)" --> server
   server -- "everything to draw (WebSocket)" --> page
-  server -- "commands, world (HTTP)" --> bridge1
-  bridge1 -- "taxi state (WebSocket)" --> server
-  server <--> bridge2
+  agent1 -- "opens the link, reports state (WebSocket)" --> server
+  server -- "commands, world" --> agent1
+  agent1 -- "fetches the map (HTTP)" --> server
+  agent1 <-- "JSON over HTTP and WebSocket" --> bridge1
   bridge1 <-- "ROS 2" --> autoware1
-  bridge2 <-- "ROS 2" --> autoware2
+  agent2 <--> server
+  agent2 <--> car2
   map --> server
-  map --> autoware1
-  map --> autoware2
 ```
 
-| Layer    | What it is                                        | What it is responsible for                                                           |
-| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Web page | A React app, in `web/`                            | Drawing the map and everything on it; turning clicks into requests                   |
-| Server   | One Node process, in `server/`                    | Understanding the map, commanding the taxis, simulating the world, running the shift |
-| Taxi     | Two containers from the Autoware image, in `sim/` | Autoware decides how to drive; the bridge translates between Autoware and plain JSON |
-| Protocol | Shared TypeScript types, in `protocol/`           | The shapes of the messages between the page and the server                           |
+| Layer    | What it is                                        | What it is responsible for                                                               |
+| -------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Web page | A React app, in `web/`                            | Drawing the map and everything on it; turning clicks into requests                       |
+| City     | One Node process, in `server/`                    | Understanding the map, commanding the taxis, simulating the world, running the round     |
+| Agent    | One Node process per machine with cars, `agent/`  | Fetching the city's map, starting the cars on it, linking each to the city               |
+| Car      | Two containers from the Autoware image, in `sim/` | Autoware decides how to drive; the bridge translates between Autoware and plain JSON     |
+| Protocol | Shared TypeScript types, in `protocol/`           | The shapes of the messages between the pages and the city, and between cars and the city |
 
-Three facts shape the rest:
+Four facts shape the rest:
 
-- **The server is the only thing that knows about everything.** The page never talks to a taxi, and taxis never talk to each other.
-- **A taxi is a whole Autoware of its own.** Two taxis are two separate simulators that do not share anything; the server tells each one where the other is.
-- **The map is read twice**, by the server and by every Autoware, and both must agree about it.
+- **The city is the only thing that knows about everything.** The page never talks to a taxi, and taxis never talk to each other.
+- **A taxi is a whole Autoware of its own**, on the machine of whoever brings it. Two taxis are two separate simulators that do not share anything; the city tells each one where the other is.
+- **Cars come to the city, not the other way round.** A car opens the connection, so the city needs to know nobody's address and a player's machine needs no open port.
+- **The map is the city's.** Every car fetches the files it loads from the city it links to, so that all of them drive on the same roads.
+
+## The link between a car and the city
+
+The link is one WebSocket, opened by the car's side, carrying JSON (`protocol/src/carLink.ts`). It is the whole of what the city knows about a car, and it says nothing of Autoware: anything that can keep its end of it can be a taxi.
+
+```mermaid
+sequenceDiagram
+  participant Agent as Car agent
+  participant City
+
+  Agent->>City: hello: link version, the car's own key, its player's name
+  City-->>Agent: welcome: taxi number, map version, speed of time
+  Agent->>City: fetch the map's files, if the car has another version
+  Agent->>Agent: start the car, or start it afresh
+  loop many times a second
+    Agent->>City: state
+  end
+  City->>Agent: command (place, route, engage, stop, doors, world, lights)
+  Agent-->>City: done, or the reason it was refused
+```
+
+- **The key** is a name the car makes up for itself once and keeps. By it the city knows a car again when its link has dropped, and gives it the same taxi; a taxi whose car stays away for half a minute is taken out of the fleet.
+- **The player's name** is optional. A taxi brought for a name goes to the player who joins with it; one brought for nobody goes to the first player without a taxi.
+- **The setup** in the welcome is what the car must be started with. When the city starts again with other settings the link drops, the agent links again, sees another map version or speed of time, and starts its car afresh.
+- **Commands** are the same few whatever the car is: put yourself here, take this route, drive, stop, open the doors, and "this is what is around you" several times a second.
 
 ## How Autoware is used
 
@@ -82,9 +110,9 @@ flowchart TB
     bridge["Bridge<br/>(Python, ROS 2 node + web server)"]
   end
 
-  server["Server"]
+  agent["Car agent"]
 
-  server -- "JSON over HTTP and WebSocket" --> bridge
+  agent -- "JSON over HTTP and WebSocket" --> bridge
   bridge -- "place, route, go, stop, doors" --> adapi
   adapi -- "pose, speed, state, reasons" --> bridge
   bridge -- "cars and pedestrians" --> dummy
@@ -98,12 +126,12 @@ The project touches Autoware through four doors, and nothing else:
 3. **The simulator's traffic light input.** The colour of every light is published by its identifier in the map.
 4. **Files given to the container at start**: the map, and a short list of planning parameters to change (see below).
 
-The **bridge** exists because Autoware speaks ROS 2, which does not travel well out of a container on a desktop machine. It is one Python file that runs inside a second container sharing the car's network, speaks ROS 2 on one side and plain JSON on the other, and holds no logic of its own: it forwards commands and streams the taxi's state.
+The **bridge** exists because Autoware speaks ROS 2, which does not travel well out of a container on a desktop machine. It is one Python file that runs inside a second container sharing the car's network, speaks ROS 2 on one side and plain JSON on the other, and holds no logic of its own: it forwards commands and streams the taxi's state. The **agent** beside it carries the same commands and state between the bridge and the city, and looks after the containers.
 
 Two things are adjusted when a car starts, without changing the image:
 
 - **Planning parameters** (`sim/car/tuning.yaml`): the speed cap is lifted so the lanes' own limits apply, acceleration and cornering are livelier, and the tolerance for "arrived" is wider.
-- **The map file**: the car loads a generated copy of the map with higher speed limits and extra zebra crossings in it (see [The map](#the-map)).
+- **The map file**: the car loads the city's copy of the map, with higher speed limits and extra zebra crossings in it (see [The map](#the-map)).
 
 Time can also be sped up. With `TIME_SCALE` above 1, a third small container publishes a clock that runs that many times faster, and Autoware and the bridge take their time from it instead of from the machine. The server keeps a clock of its own at the same rate for the traffic, the lights and the shift, and tells the page the rate so that it can show durations in real seconds.
 
@@ -270,16 +298,16 @@ Because one stream holds everything, **recording** is simply saving that stream,
 
 ## Starting and stopping
 
-`npm start` builds the page and then hands over to a small supervisor (`server/src/start.ts`), which does these in order:
+`npm start` builds the page and then hands over to a small supervisor (`server/src/start.ts`), which starts two programs:
 
-1. Reads the settings saved from the city's page, if any, and lays them over the environment.
-2. Checks the map is there (downloading Autoware's sample map the first time) and writes the generated copy for the cars.
-3. Starts the containers of each taxi and waits until each bridge answers. Each taxi is its own Compose project with its bridge on its own local port.
-4. Starts the server, which serves the page and connects to every bridge.
+- **The city.** It reads the settings saved from its page, if any, laid over the environment; makes sure the chosen map is in the library (downloading Autoware's sample map the first time, or drawing one of its own); works out the copy of the map the cars are to load; and serves its pages and the cars' link.
+- **This machine's car agent**, pointed at that city. It links, fetches the map, starts the containers of each of its cars and waits until each bridge answers, then passes state and commands along. Each car is its own Compose project with its bridge on its own local port.
 
-Some settings are part of what a car is started with: how many there are, the clock they run on, and the speed limits and crossings in the map file they load. When one of these is changed from the city's page, the server saves the settings and exits with a code that asks to be started again; the supervisor then stops the cars and goes through the steps again. The pages reconnect and read the map afresh.
+`npm run city` starts only the first and `npm run car` only the second, which is all that differs when they are on different machines.
 
-`npm stop` stops the containers. The server keeps nothing between runs except recordings and those settings.
+Some settings are part of what a car is started with: the clock it runs on, and the speed limits and crossings in the map file it loads. When one of these is changed from the city's page, the city saves the settings and exits with a code that asks to be started again, and the supervisor starts it again. Every car's link drops with it; each agent links again, finds that the city now wants another setup, and starts its car afresh. The pages reconnect and read the map afresh.
+
+`npm stop` stops a machine's car containers, which otherwise keep running between runs so that the next start is quick. The city keeps nothing between runs except recordings and those settings.
 
 ## Where to look next
 
@@ -288,5 +316,6 @@ Some settings are part of what a car is started with: how many there are, the cl
 | What a control does, and the settings | [README.md](README.md)                      |
 | What Autoware was found to need       | [PLAN.md](PLAN.md), "What is known to work" |
 | The messages between page and server  | `protocol/src/index.ts`                     |
+| The messages between a car and a city | `protocol/src/carLink.ts`                   |
 | What is said to Autoware              | `sim/bridge/bridge.py`                      |
 | How the pieces are wired              | `server/src/main.ts`                        |

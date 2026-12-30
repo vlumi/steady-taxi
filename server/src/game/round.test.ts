@@ -186,3 +186,35 @@ test("a player who leaves frees their taxi", () => {
   expect(round.snapshot.players).toEqual([]);
   expect(round.join("Bo").taxis).toEqual([1]);
 });
+
+test("a taxi brought for a player by name is theirs when they join, and nobody else's by default", () => {
+  const { round } = city();
+  round.taxiJoined(2, "Ann");
+  round.taxiJoined(1, "Bo");
+
+  const cy = round.join("Cy");
+  const ann = round.join("ann ");
+
+  expect(cy.taxis).toEqual([3]);
+  expect(ann.taxis).toEqual([2]);
+});
+
+test("a taxi brought for a player who has already joined goes to them at once", () => {
+  const { round } = city();
+  const ann = round.join("Ann");
+  round.release(ann.id, 1);
+
+  round.taxiJoined(3, "Ann");
+
+  expect(round.snapshot.players[0]!.taxis).toEqual([3]);
+});
+
+test("a taxi that leaves is nobody's, and a player left with none is no longer ready", () => {
+  const { round } = city();
+  const ann = round.join("Ann");
+  round.setReady(ann.id, true);
+
+  round.taxiLeft(1);
+
+  expect(round.snapshot.players[0]).toMatchObject({ taxis: [], ready: false });
+});

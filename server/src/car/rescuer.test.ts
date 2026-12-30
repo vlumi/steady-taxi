@@ -21,6 +21,11 @@ const lane: RoadLanelet = {
   junction: false,
 };
 
+const nextLine = [
+  { x: 100, y: 0, z: 1 },
+  { x: 100, y: 50, z: 1 },
+];
+
 const standingAt = (y: number, more: Partial<CarState> = {}): CarState => ({
   ...parked,
   pose: { x: 40, y, z: 1, yaw: 0.3 },
@@ -30,12 +35,21 @@ const standingAt = (y: number, more: Partial<CarState> = {}): CarState => ({
   ...more,
 });
 
-function setUp(state: CarState) {
+function setUp(state: CarState, stuck = false) {
   const fleet = new Fleet([{} as Bridge], idSource());
   const car = fleet.car(1);
   car.state = state;
   const putBack = vi.spyOn(car, "putBack").mockResolvedValue();
-  return { car, putBack, rescuer: new Rescuer(fleet, [lane], pino({ level: "silent" })) };
+  return {
+    car,
+    putBack,
+    rescuer: new Rescuer(
+      fleet,
+      [lane, { ...lane, id: 8, centerline: nextLine }],
+      () => stuck,
+      pino({ level: "silent" }),
+    ),
+  };
 }
 
 test("a taxi standing well off its route is put back at the nearest point on it, once it has stood a while", () => {
@@ -74,4 +88,19 @@ test("a taxi is not put back twice while the first try is under way", () => {
   rescuer.tick(9000);
 
   expect(putBack).toHaveBeenCalledTimes(1);
+});
+
+test("a taxi stuck on its route is lifted a little further along it, into the next lane if need be", () => {
+  const stuckAt = (x: number) => {
+    const { putBack, rescuer } = setUp(
+      standingAt(0, { pose: { x, y: 0, z: 1, yaw: 0 }, routeLanelets: [7, 8] }),
+      true,
+    );
+    rescuer.tick(0);
+    rescuer.tick(3000);
+    return putBack.mock.calls[0]![0];
+  };
+
+  expect(stuckAt(40)).toEqual({ x: 48, y: 0, z: 1, yaw: 0 });
+  expect(stuckAt(97)).toEqual({ x: 100, y: 5, z: 1, yaw: Math.PI / 2 });
 });

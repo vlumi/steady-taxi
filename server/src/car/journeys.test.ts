@@ -186,6 +186,20 @@ test("a taxi that stands on its route with nothing in its way is in trouble, unt
   expect(journeys.of(1).trouble).toBeNull();
 });
 
+test("something far ahead that a taxi is only approaching does not explain its standing", () => {
+  const farAhead = { behavior: "traffic-signal", status: "approaching", distance: 120, x: 0, y: 0 };
+  const { journeys } = setUp({
+    ...driving,
+    motion: "stopped",
+    slowingFor: [farAhead] as CarState["slowingFor"],
+  });
+
+  journeys.tick(0);
+  journeys.tick(20_000);
+
+  expect(journeys.of(1).trouble).not.toBeNull();
+});
+
 test("a taxi waiting for something it names is not in trouble", () => {
   const waiting = { behavior: "traffic-signal", status: "stopped", distance: 0, x: 0, y: 0 };
   const { journeys } = setUp({

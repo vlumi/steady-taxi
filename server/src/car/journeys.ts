@@ -9,6 +9,8 @@ const SETTLE_S = 2;
 const RETRY_S = 8;
 /** Seconds a taxi may stand on its route, driving and with nothing it says it waits for, before it counts as stuck. */
 const STUCK_AFTER_S = 20;
+/** Something a taxi is still approaching explains its standing only within this many metres. */
+const WAITING_REACH = 15;
 
 const STUCK = "It cannot get any further on this route.";
 const NO_WAY = "No way was found to its next stop.";
@@ -160,7 +162,9 @@ export class Journeys {
       state.routing === "set" &&
       state.operationMode === "autonomous" &&
       state.motion === "stopped" &&
-      state.slowingFor.length === 0;
+      !state.slowingFor.some(
+        (reason) => reason.status === "stopped" || reason.distance < WAITING_REACH,
+      );
     if (!standing) {
       this.standingSince.delete(taxi);
       if (this.trouble.get(taxi) === STUCK) this.trouble.delete(taxi);

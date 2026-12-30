@@ -68,6 +68,13 @@ export class Journeys {
     await this.startingAfresh(taxi, (car) => car.place(pose));
   }
 
+  /** The taxi is gone. */
+  forget(taxi: number) {
+    this.stops.delete(taxi);
+    this.held.delete(taxi);
+    this.freeSince.delete(taxi);
+  }
+
   private async startingAfresh(taxi: number, act: (car: Car) => Promise<void>) {
     const car = this.fleet.car(taxi);
     this.stops.delete(taxi);

@@ -37,3 +37,12 @@ test("a taxi that has not been placed is not there to be seen", () => {
 
   expect(fleet.seenBy(2)).toEqual([]);
 });
+
+test("a taxi that joins takes the lowest number free, also one a taxi has left", () => {
+  const fleet = fleetOfTwo();
+
+  expect(fleet.add(bridge()).id).toBe(3);
+  fleet.remove(2);
+  expect(fleet.add(bridge()).id).toBe(2);
+  expect(fleet.taxis.map((taxi) => taxi.id)).toEqual([1, 2, 3]);
+});

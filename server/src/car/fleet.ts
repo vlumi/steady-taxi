@@ -10,15 +10,31 @@ export class UnknownTaxiError extends Error {}
 
 export type FleetTaxi = { id: number; car: Car; bridge: Bridge };
 
-/** The taxis, each with its own simulator behind its own bridge. */
+/** The taxis, each a car somewhere that the city reaches through its bridge. They come and go. */
 export class Fleet {
-  readonly taxis: FleetTaxi[];
-  private readonly objectIds: Map<number, number>;
+  taxis: FleetTaxi[] = [];
+  private readonly objectIds = new Map<number, number>();
+  private readonly nextId: () => number;
 
   /** `nextId` supplies the ids under which the taxis appear to one another as objects. */
   constructor(bridges: Bridge[], nextId: () => number) {
-    this.taxis = bridges.map((bridge, i) => ({ id: i + 1, car: new Car(bridge), bridge }));
-    this.objectIds = new Map(this.taxis.map((taxi) => [taxi.id, nextId()]));
+    this.nextId = nextId;
+    bridges.forEach((bridge) => this.add(bridge));
+  }
+
+  /** Takes a car on as a taxi, under the lowest number no taxi has. */
+  add(bridge: Bridge): FleetTaxi {
+    let id = 1;
+    while (this.taxis.some((taxi) => taxi.id === id)) id++;
+    const taxi = { id, car: new Car(bridge), bridge };
+    this.taxis = [...this.taxis, taxi].sort((a, b) => a.id - b.id);
+    this.objectIds.set(id, this.nextId());
+    return taxi;
+  }
+
+  remove(id: number) {
+    this.taxis = this.taxis.filter((taxi) => taxi.id !== id);
+    this.objectIds.delete(id);
   }
 
   car(id: number): Car {

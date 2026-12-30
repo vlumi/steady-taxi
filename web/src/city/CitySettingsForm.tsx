@@ -26,12 +26,6 @@ export function CitySettingsForm({ settings, run }: Props) {
     <>
       <MapChoice chosen={draft.map} onChoose={(map) => change({ map })} />
       <ChoiceRow
-        title="Taxis"
-        options={[1, 2, 3, 4].map((taxis) => ({ value: taxis, label: String(taxis) }))}
-        chosen={draft.taxis}
-        onChoose={(taxis) => change({ taxis })}
-      />
-      <ChoiceRow
         title="Speed of time"
         options={[1, 2, 3].map((timeScale) => ({ value: timeScale, label: `${timeScale}×` }))}
         chosen={draft.timeScale}

@@ -75,7 +75,6 @@ const MAPS: MapInfo[] = [
 ];
 const CITY = {
   map: "sample-map-planning",
-  taxis: 1,
   timeScale: 1,
   speedLimitFactor: 1.67,
   speedLimitFloor: 30,
@@ -500,7 +499,7 @@ test("a taxi is handed to the dispatcher and taken back over HTTP", async () => 
 
 test("changed city settings are handed on to start the city again", async () => {
   const { app, restartWith } = await appWith(parked);
-  const settings = { ...CITY, taxis: 2, timeScale: 2 };
+  const settings = { ...CITY, map: "sample-map-planning", timeScale: 2 };
 
   const response = await app.inject({
     method: "PUT",
@@ -532,7 +531,7 @@ test("city settings out of range are refused", async () => {
   const response = await app.inject({
     method: "PUT",
     url: "/api/city/settings",
-    payload: { ...CITY, taxis: 9 },
+    payload: { ...CITY, timeScale: 9 },
   });
 
   expect(response.statusCode).toBe(400);

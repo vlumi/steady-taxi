@@ -15,7 +15,6 @@ test("saved settings start the city the way they were saved", () => {
   const path = file();
   const settings = {
     map: "grid-city",
-    taxis: 2,
     timeScale: 2,
     speedLimitFactor: 1.5,
     speedLimitFloor: 20,
@@ -23,7 +22,7 @@ test("saved settings start the city the way they were saved", () => {
   };
 
   saveSettings(path, { start: settings });
-  const started = loadConfig({ TAXIS: "1", ...asEnvironment(savedSettings(path).start ?? {}) });
+  const started = loadConfig({ MAP: "other", ...asEnvironment(savedSettings(path).start ?? {}) });
 
   expect(settingsOf(started)).toEqual(settings);
 });
@@ -38,8 +37,8 @@ test("saving what was chosen while running leaves what the cars start with as it
     automatic: false,
   };
 
-  saveSettings(path, { start: { taxis: 3 } });
+  saveSettings(path, { start: { timeScale: 3 } });
   saveSettings(path, { live });
 
-  expect(savedSettings(path)).toEqual({ start: { taxis: 3 }, live });
+  expect(savedSettings(path)).toEqual({ start: { timeScale: 3 }, live });
 });

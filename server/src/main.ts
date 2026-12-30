@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { CAR_MAP_FILES } from "@steady-taxi/protocol";
 import { pino } from "pino";
-import { connectBridge, followState } from "./car/bridge.ts";
+import { CarLinks } from "./car/carLinks.ts";
 import { Fleet } from "./car/fleet.ts";
 import { Journeys } from "./car/journeys.ts";
 import { gameClock } from "./clock.ts";
@@ -15,8 +19,8 @@ import { buildApp } from "./http/app.ts";
 import { kerbsideLanes } from "./game/spots.ts";
 import { drivingDistance } from "./map/drivingDistance.ts";
 import { laneGraphOf, roundTripLanes } from "./map/graph.ts";
-import { listMaps } from "./map/library.ts";
-import { loadMap } from "./map/load.ts";
+import { listMaps, prepareMap } from "./map/library.ts";
+import { carLaneletMap, loadMap } from "./map/load.ts";
 import { lanePosesNear } from "./map/snap.ts";
 import { crossingOnRed } from "./world/crossingLights.ts";
 import { savedSettings, saveSettings, settingsOf, type LiveSettings } from "./settings.ts";
@@ -38,10 +42,18 @@ const RESTART_DELAY_MS = 300;
 const config = loadConfig();
 const log = pino({ level: config.logLevel });
 
-const { lanelets, crosswalks, trafficLights, stopLines } = await loadMap(config.mapPath, config);
+const mapPath =
+  config.mapPath ??
+  (await prepareMap(
+    config.map,
+    config.mapsDir,
+    join(import.meta.dirname, "../../sim/fetch-map.sh"),
+  ));
+const { lanelets, crosswalks, trafficLights, stopLines } = await loadMap(mapPath, config);
+const carMapFiles = await carMapFilesOf(mapPath);
 log.info(
   {
-    mapPath: config.mapPath,
+    mapPath,
     speedLimits: config.speedLimits,
     addedCrossings: config.addedCrossings,
     timeScale: config.timeScale,
@@ -55,7 +67,7 @@ log.info(
 
 const clock = gameClock(config.timeScale);
 const nextId = idSource();
-const fleet = new Fleet(config.bridgeUrls.map(connectBridge), nextId);
+const fleet = new Fleet([], nextId);
 const laneGraph = laneGraphOf(lanelets);
 const shift = new Shift(
   kerbsideLanes(roundTripLanes(laneGraph)),
@@ -120,7 +132,38 @@ const keepLiveSettings = () => {
   saveSettings(config.settingsFile, { live: live() });
 };
 
-const { app, broadcast } = await buildApp({
+const doors = new Map<number, () => void>();
+let broadcast = () => {};
+const carLinks = new CarLinks(
+  fleet,
+  { mapVersion: versionOf(carMapFiles), timeScale: config.timeScale },
+  {
+    joined: (taxi, owner) => {
+      doors.set(taxi, doorkeeper(shift, taxi, fleet.car(taxi), log));
+      round.taxiJoined(taxi, owner);
+      broadcast();
+    },
+    state: (taxi, state) => {
+      if (state) {
+        shift.tick(taxi, state, clock.now());
+        doors.get(taxi)?.();
+      }
+      broadcast();
+    },
+    left: (taxi) => {
+      doors.delete(taxi);
+      round.taxiLeft(taxi);
+      shift.abandon(taxi);
+      journeys.forget(taxi);
+      dispatcher.setDriving(taxi, false);
+      broadcast();
+    },
+  },
+  config.carGraceMs,
+  log,
+);
+
+const built = await buildApp({
   city: {
     settings: settingsOf(config),
     startedAt: Date.now(),
@@ -134,6 +177,7 @@ const { app, broadcast } = await buildApp({
   },
   clock,
   fleet,
+  cars: { links: carLinks, mapFiles: carMapFiles },
   journeys,
   shift,
   round,
@@ -152,18 +196,8 @@ const { app, broadcast } = await buildApp({
   logger: log,
 });
 
-fleet.taxis.forEach(({ id, car }, i) => {
-  const keepDoors = doorkeeper(shift, id, car, log);
-  followState(config.bridgeUrls[i]!, log, (state) => {
-    if (!state) log.warn({ taxi: id }, "bridge disconnected");
-    car.state = state;
-    if (state) {
-      shift.tick(id, state, clock.now());
-      keepDoors();
-    }
-    broadcast();
-  });
-});
+const { app } = built;
+broadcast = built.broadcast;
 
 const advanceWorld = () => {
   const now = clock.now();
@@ -182,3 +216,24 @@ const advanceWorld = () => {
 keepFleetInformed(advanceWorld, fleet, config.worldSyncMs, log);
 
 await app.listen({ port: config.port, host: config.host });
+
+/** The map's files as the cars load them: the lanes with this city's changes, the rest as they are. */
+async function carMapFilesOf(directory: string) {
+  const files = new Map<string, string | Buffer>();
+  for (const name of CAR_MAP_FILES) {
+    if (name === "lanelet2_map.osm") files.set(name, await carLaneletMap(directory, config));
+    else {
+      await readFile(join(directory, name)).then(
+        (content) => files.set(name, content),
+        () => undefined,
+      );
+    }
+  }
+  return files;
+}
+
+function versionOf(files: Map<string, string | Buffer>) {
+  const hash = createHash("sha256");
+  for (const [name, content] of files) hash.update(name).update(content);
+  return hash.digest("hex").slice(0, 16);
+}

@@ -31,7 +31,7 @@ npm run car -- --city http://192.168.1.20:3000 --name Ann # on each player's mac
 - When the city starts again with another map or speed of time, every linked car fetches the new map and starts again by itself.
 - A car whose link drops stays in the fleet for half a minute, and is the same taxi when it comes back.
 
-A player's machine needs Docker, the Autoware image, and about two processor cores and 2 GB of memory for each taxi; the city's needs next to nothing. Nothing checks who is who: anybody who can reach the city can join, link a car and change the settings.
+A player's machine needs Docker, the Autoware image, and about two processor cores and 2 GB of memory for each taxi; the city's needs next to nothing. A taxi somebody has taken obeys only that player's page, which guards against mistakes. Nothing checks who is who, though: anybody who can reach the city can join under any name, link a car and change the settings.
 
 There are two pages, and any number of browsers can have them open at once; each sees what the others change.
 
@@ -49,7 +49,7 @@ The panel says what a click on the map will do, and a faint marker under the poi
 - **Waypoint** adds a lane the taxi should pass through, without stopping, on the way to the stop it is heading for.
 - **Parked car** and **Pedestrian** put an obstacle exactly where you click, and **Remove** takes one away. A pedestrian put on a zebra crossing walks across it. The taxi sees them and slows, waits or steers round; the panel says what it is waiting for.
 
-**Stop** holds the taxi where it is, with its route and stops kept, until **Resume** lets it go on. **Undo stop** takes back the last stop added, and **Clear all** stops the taxi and forgets its route and stops. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
+**Stop** holds the taxi where it is, with its route and stops kept, until **Resume** lets it go on. **Undo stop** takes back the last stop added, and **Clear all** stops the taxi and forgets its route and stops. When a taxi is getting nowhere, because no way was found to its next stop or because it stands on its route with nothing in its way, the panel says so and offers **Skip this stop**. A taxi stuck on its route is also lifted a few metres along it by the city after a short while, which gets it past the few places where the lanes meet too sharply for the car. Drag to pan, scroll to zoom; **Follow the taxi** keeps it in the middle of the view until you drag away. **Night** switches between a night and a day look, and **Sound** turns on the indicator's tick and the chimes of the shift.
 
 On the city's page, **Other traffic** puts cars on the road, light or heavy. They enter at the map's edges, follow the lanes at the speed limit, queue at red lights and behind each other and the taxi, and leave where the map ends.
 

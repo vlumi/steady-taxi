@@ -87,7 +87,7 @@ const journeys = new Journeys(
     shift.snapshot.boarding.includes(taxi) || (shift.snapshot.running && dispatcher.drives(taxi)),
   log,
 );
-const rescuer = new Rescuer(fleet, lanelets, log);
+const rescuer = new Rescuer(fleet, lanelets, (taxi) => journeys.isStuck(taxi), log);
 const world = new World(nextId);
 const traffic = new Traffic(laneGraph, trafficLights, nextId);
 const signals = new Signals(trafficLights);

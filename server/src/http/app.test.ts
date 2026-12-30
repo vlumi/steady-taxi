@@ -548,3 +548,23 @@ test("a server nothing would start again does not take city settings", async () 
     error: "start with npm start to change the city from the page",
   });
 });
+
+test("a taxi a player has taken is commanded by that player only, and one nobody has by anyone", async () => {
+  const { app, round } = await appWith(parked);
+  const stop = (player?: number) =>
+    app.inject({
+      method: "POST",
+      url: "/api/taxis/1/stop",
+      headers: player === undefined ? {} : { "x-player": String(player) },
+    });
+
+  expect((await stop()).statusCode).toBe(204);
+  const ann = round.join("Ann");
+  const bo = round.join("Bo");
+
+  expect((await stop(ann.id)).statusCode).toBe(204);
+  expect(await stop(bo.id).then((response) => response.json())).toEqual({
+    error: "taxi 1 is Ann's",
+  });
+  expect((await stop()).statusCode).toBe(403);
+});

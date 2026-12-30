@@ -101,6 +101,11 @@ export class Round {
     return player;
   }
 
+  /** The player who has taken a taxi, if anybody has. */
+  ownerOf(taxi: number) {
+    return this.players.find((player) => player.taxis.includes(taxi));
+  }
+
   leave(id: number) {
     this.player(id);
     this.players = this.players.filter((player) => player.id !== id);

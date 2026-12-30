@@ -61,6 +61,9 @@ services:
       - sensor_model:=sample_sensor_kit
       - rviz:=false
       - use_sim_time:=${USE_SIM_TIME:-false}
+      # A virtual traffic light has the car ask roadside infrastructure for leave to pass,
+      # and wait for good when, as here, there is none to answer.
+      - launch_virtual_traffic_light_module:=false
 
   bridge:
     <<: *autoware

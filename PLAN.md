@@ -49,13 +49,14 @@ In rough order.
 4. **More of the split between city and cars.**
    - Seen only with city, agent and browser on one machine: a second machine wants trying, and so does a link over the internet.
    - The car's state still speaks in Autoware's terms (localization, routing and operation mode states, lanelet ids on the route). The link itself does not care, but a car that is not Autoware would have to imitate them; plainer terms want choosing once a second kind of car exists.
-   - Nothing checks who is who: any machine that reaches the city can link a car under any name, and any browser can command any taxi.
+   - Nothing checks who is who: any machine that reaches the city can link a car under any name. A taken taxi obeys only the page of the player who has it, but a page is believed about which player it is.
    - The agent needs this repository checked out beside it for the car's Compose file and tuning. It could carry them itself, or fetch them from the city.
    - Each car's sped-up clock runs by itself at the city's rate; whether cars on different machines drift apart enough to matter has not been looked at.
    - A passenger aboard a taxi whose car goes away for good is counted as missed.
 5. **More of the round.**
    - Seen only with one browser and one player joined through the API: two browsers, on two machines, wants trying.
-   - Nothing stops a player from commanding another's taxi, or from ending up with none when all are taken; watching without joining works.
+   - Nothing stops a player from ending up with no taxi when all are taken; watching without joining works.
+   - Stops are places, not passengers: when a passenger gives up, the stops queued for them stay, and the taxi drives to both for nothing unless they are taken back. Stops could remember the ride they were added for and go when it does.
    - Players and their taxis are forgotten when the city starts again. A browser offers its last name to join again.
    - A player's own score is their taxis' earnings; passengers nobody reached count against no one.
    - Depots, below, as the places taxis start a round from, instead of anywhere.
@@ -137,7 +138,9 @@ Found on 2026-12-29:
 
 - What strands a taxi on a busy machine: while Autoware cannot keep up, the simulated car coasts on and leaves its lane; the emergency stop then leaves it metres off the road, where the planner reports `Ego is out of route` and no command moves it. Freezing the car's container for four seconds mid-drive (`docker pause`) reproduces it every time. Stopping and engaging again does nothing; putting the taxi back at the nearest point of its route and planning again does, and the server now does that by itself after three seconds.
 - With stops queued by the server the taxi goes on 2 s after arriving: three stops in a row, a hold and a resume on the way, and a stop added while it stood at the first, driven without another command. Clearing everything at 30 km/h stops it in 6 s and it stays stopped.
-- One turn of the sample map cannot be driven with the raised speed limits: from lane 115 round to lane 118 the taxi stops for good in the junction lane 10125, 31 m short, with nothing reported as slowing it and `approaching departure` from the motion velocity planner in the car's log. With the lights on or off, as a single destination too.
+- One turn of the sample map cannot be driven: from lane 115 round to lane 118 the taxi stops for good 31 m short, with nothing reported as slowing it. The lanes meet at a kink there, the planned path asks for 1.05 rad at the front wheels where the car has 0.70, and the velocity smoother plans a standstill before it. Autoware's default cornering limits, no added crossings and no stop before a lane departure all change nothing. Putting the taxi 8 m further along its route does: it drives on and arrives, and the server now does that for any taxi that stands on its route for 20 s with nothing near that it says it waits for.
+- The sample map has three virtual traffic lights. At one the taxi stops for good, its module `REQUESTING` leave from roadside infrastructure that is not there, and reports `virtual-traffic-light` as what it is stopped for. Started with `launch_virtual_traffic_light_module:=false` the taxi drives through.
+- A quiet shift played by queueing each ride's pickup and drop-off together as it appeared: the taxi stood at the pickup while the passenger boarded, went on 3.6 s after, set them down and was paid, and went straight on to the next ride's stops.
 - With the car linked to the city by an agent instead of dialled by the server, the same three-stop trip with a hold and a resume took the same time (108 s against 106 s). A car on a machine that had run it before is linked and reporting 17 s after the agent starts.
 - Changing the map and the speed of time on the city's page, with a car linked: the city starts again, the agent links again, sees the new setup, stops its car, fetches the new map and starts it with the clock, and the taxi drove the new map at twice the speed without anything being done on the car's side.
 - An agent stopped and started again within half a minute comes back as the same taxi, by the key it keeps; a player who joined under the name the car was brought for has it without doing anything.

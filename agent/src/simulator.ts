@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CAR_MAP_FILES, CAR_MAP_PATH, type CarSetup } from "@steady-taxi/protocol";
@@ -34,13 +34,29 @@ export async function keyOf(slot: number) {
 export async function ensureCar(slot: number, setup: CarSetup, city: string) {
   const marker = join(GENERATED, `car-${slot}.json`);
   const runningAs = await readFile(marker, "utf8").catch(() => "");
-  const wanted = JSON.stringify(setup);
+  const wanted = JSON.stringify({ ...setup, car: await carFilesVersion() });
   if (runningAs !== wanted) {
     await compose(slot, setup, ["down"]);
     await fetchMap(city);
   }
   await compose(slot, setup, ["up", "--detach", "--wait"]);
   await writeFile(marker, wanted);
+}
+
+/** What a car is made of on this machine, besides the map: a car started from other files is started afresh. */
+const CAR_FILES = [
+  "compose.yaml",
+  "cyclonedds.xml",
+  "car/tune.py",
+  "car/tuning.yaml",
+  "bridge/bridge.py",
+  "clock/clock.py",
+];
+
+async function carFilesVersion() {
+  const hash = createHash("sha256");
+  for (const name of CAR_FILES) hash.update(await readFile(join(SIM, name)));
+  return hash.digest("hex").slice(0, 16);
 }
 
 async function fetchMap(city: string) {

@@ -147,7 +147,7 @@ test("the last stop can be taken back, and clearing drops them all, the route an
   await journeys.hold(1);
   car.state = routed;
   await journeys.clear(1);
-  expect(journeys.of(1)).toEqual({ stops: [], held: false });
+  expect(journeys.of(1)).toEqual({ stops: [], held: false, trouble: null });
   expect(taxi.clearRoute).toHaveBeenCalled();
 });
 
@@ -170,4 +170,60 @@ test("a taxi that has not been placed takes no stops", () => {
   const { journeys } = setUp({ ...parked, localization: "uninitialized" });
 
   expect(() => journeys.addStop(1, stopAt(50))).toThrow(NotReadyError);
+});
+
+test("a taxi that stands on its route with nothing in its way is in trouble, until it moves again", () => {
+  const { car, journeys } = setUp({ ...driving, motion: "stopped" });
+
+  journeys.tick(0);
+  journeys.tick(19_000);
+  expect(journeys.of(1).trouble).toBeNull();
+  journeys.tick(20_000);
+  expect(journeys.of(1).trouble).toBe("It cannot get any further on this route.");
+
+  car.state = driving;
+  journeys.tick(21_000);
+  expect(journeys.of(1).trouble).toBeNull();
+});
+
+test("a taxi waiting for something it names is not in trouble", () => {
+  const waiting = { behavior: "traffic-signal", status: "stopped", distance: 0, x: 0, y: 0 };
+  const { journeys } = setUp({
+    ...driving,
+    motion: "stopped",
+    slowingFor: [waiting] as CarState["slowingFor"],
+  });
+
+  journeys.tick(0);
+  journeys.tick(60_000);
+
+  expect(journeys.of(1).trouble).toBeNull();
+});
+
+test("skipping drops the route of a taxi that has one, and it goes on to the stop after", async () => {
+  const { taxi, car, journeys } = setUp({ ...driving, motion: "stopped" });
+  journeys.addStop(1, stopAt(80));
+  journeys.tick(0);
+  journeys.tick(20_000);
+  car.state = { ...routed, operationMode: "stop" };
+
+  await journeys.skip(1);
+
+  expect(taxi.clearRoute).toHaveBeenCalled();
+  expect(journeys.of(1)).toMatchObject({ stops: [stopAt(80)], trouble: null });
+});
+
+test("skipping drops the next stop when no way was found to it", async () => {
+  const { taxi, journeys } = setUp();
+  taxi.setRoute.mockRejectedValueOnce(new Error("no route"));
+  journeys.tick(0);
+  journeys.addStop(1, stopAt(50));
+  journeys.addStop(1, stopAt(80));
+  journeys.tick(5000);
+  await settled();
+  expect(journeys.of(1).trouble).toBe("No way was found to its next stop.");
+
+  await journeys.skip(1);
+
+  expect(journeys.of(1)).toMatchObject({ stops: [stopAt(80)], trouble: null });
 });

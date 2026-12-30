@@ -248,6 +248,7 @@ export async function buildApp({
   );
   onTaxiCommand("POST", "go", async (taxi) => journeys.resume(taxi));
   onTaxiCommand("POST", "stop", (taxi) => journeys.hold(taxi));
+  onTaxiCommand("DELETE", "stops/next", (taxi) => journeys.skip(taxi));
   onTaxiCommand("DELETE", "stops/last", async (taxi) => journeys.removeLastStop(taxi));
   onTaxiCommand("DELETE", "route", (taxi) => journeys.clear(taxi));
 

@@ -58,8 +58,15 @@ export type SlowDownReason = Point & {
 /** Where the taxi has been told to go: through the waypoints in order, then to the goal. */
 export type Plan = { goal: Pose; waypoints: Pose[] };
 
-/** What a taxi does after its present destination: the stops to come, in order, and whether it is held where it is. */
-export type Journey = { stops: Pose[]; held: boolean };
+/** What a taxi does after its present destination. */
+export type Journey = {
+  /** The stops to come, in order. */
+  stops: Pose[];
+  /** Whether it is held where it is until let go on. */
+  held: boolean;
+  /** Why it is getting nowhere, when it is not: it stands on its route with nothing in its way, or no way was found to its next stop. */
+  trouble: string | null;
+};
 
 /** What is left of the journey: metres, and seconds at the lanes' speed limits. */
 export type Eta = { distance: number; seconds: number };

@@ -20,7 +20,7 @@ export function StatusList({ car, eta, journey, now = Date.now(), timeScale = 1 
   return (
     <dl>
       <dt>Taxi</dt>
-      <dd>{journey?.held ? "held" : summaryOf(car)}</dd>
+      <dd>{journey?.held ? "held" : journey?.trouble ? "stuck" : summaryOf(car)}</dd>
       <dt>Speed</dt>
       <dd>{car.speed === null ? "–" : `${Math.abs(car.speed * KMH_PER_MS).toFixed(0)} km/h`}</dd>
       {eta && secondsLeft !== null && (

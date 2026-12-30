@@ -34,6 +34,7 @@ export function useRoadMap(cityStartedAt: number): RoadMap | null {
 export const placeCar = (point: Point, taxi: number) =>
   postClick(`/api/taxis/${taxi}/position`, point);
 export const addStop = (point: Point, taxi: number) => postClick(`/api/taxis/${taxi}/stops`, point);
+export const skipStop = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/stops/next`);
 export const removeLastStop = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/stops/last`);
 export const addWaypoint = (point: Point, taxi: number) =>
   postClick(`/api/taxis/${taxi}/waypoints`, point);

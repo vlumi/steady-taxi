@@ -1,4 +1,4 @@
-import type { Journey, Pose } from "@steady-taxi/protocol";
+import type { CarState, Journey, Pose } from "@steady-taxi/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import { type Car, isFree, NotReadyError } from "./car.ts";
 import type { Fleet } from "./fleet.ts";
@@ -7,6 +7,11 @@ import type { Fleet } from "./fleet.ts";
 const SETTLE_S = 2;
 /** Seconds before a stop the taxi could not be routed to is tried again. */
 const RETRY_S = 8;
+/** Seconds a taxi may stand on its route, driving and with nothing it says it waits for, before it counts as stuck. */
+const STUCK_AFTER_S = 20;
+
+const STUCK = "It cannot get any further on this route.";
+const NO_WAY = "No way was found to its next stop.";
 
 /**
  * Each taxi's stops still to come, in order. A taxi with somewhere to go sets off by itself,
@@ -18,6 +23,8 @@ export class Journeys {
   /** Orders on their way to a taxi, which is given no other until they are through. */
   private readonly ordered = new Map<number, Promise<void>>();
   private readonly freeSince = new Map<number, number>();
+  private readonly standingSince = new Map<number, number>();
+  private readonly trouble = new Map<number, string>();
 
   private readonly fleet: Fleet;
   private readonly isBusy: (taxi: number) => boolean;
@@ -31,7 +38,11 @@ export class Journeys {
   }
 
   of(taxi: number): Journey {
-    return { stops: this.stops.get(taxi) ?? [], held: this.held.has(taxi) };
+    return {
+      stops: this.stops.get(taxi) ?? [],
+      held: this.held.has(taxi),
+      trouble: this.trouble.get(taxi) ?? null,
+    };
   }
 
   addStop(taxi: number, stop: Pose) {
@@ -43,6 +54,27 @@ export class Journeys {
 
   removeLastStop(taxi: number) {
     this.stops.set(taxi, this.of(taxi).stops.slice(0, -1));
+  }
+
+  /**
+   * Gives up on what the taxi is heading for and lets it go on to the stop after: its
+   * route if it has one, and otherwise the next stop, to which no way was found.
+   */
+  async skip(taxi: number) {
+    const car = this.fleet.car(taxi);
+    this.trouble.delete(taxi);
+    if (car.state?.routing === "set" || car.state?.routing === "changing") {
+      await this.ordered.get(taxi);
+      await this.order(taxi, () => car.clearRoute());
+    } else {
+      this.stops.set(taxi, this.of(taxi).stops.slice(1));
+      this.freeSince.delete(taxi);
+    }
+  }
+
+  /** Whether the taxi stands on its route with nothing in its way and gets nowhere. */
+  isStuck(taxi: number) {
+    return this.trouble.get(taxi) === STUCK;
   }
 
   /** Stops the taxi where it is, to stay until it is let go on. */
@@ -73,12 +105,15 @@ export class Journeys {
     this.stops.delete(taxi);
     this.held.delete(taxi);
     this.freeSince.delete(taxi);
+    this.standingSince.delete(taxi);
+    this.trouble.delete(taxi);
   }
 
   private async startingAfresh(taxi: number, act: (car: Car) => Promise<void>) {
     const car = this.fleet.car(taxi);
     this.stops.delete(taxi);
     this.held.delete(taxi);
+    this.trouble.delete(taxi);
     await this.ordered.get(taxi);
     await this.order(taxi, () => act(car));
   }
@@ -89,6 +124,7 @@ export class Journeys {
       const idle = state && !car.beingPutBack && !this.isBusy(id) && !this.held.has(id);
       if (!idle || !isFree(state)) this.freeSince.delete(id);
       else if (!this.freeSince.has(id)) this.freeSince.set(id, now);
+      this.noteStanding(id, idle ? state : null, now);
       if (!idle || this.ordered.has(id)) continue;
 
       if (state.routing === "set" && state.operationMode !== "autonomous") {
@@ -104,8 +140,10 @@ export class Journeys {
           await car.setDestination(next);
         } catch (error) {
           this.freeSince.set(id, now + (RETRY_S - SETTLE_S) * 1000);
+          this.trouble.set(id, NO_WAY);
           throw error;
         }
+        this.trouble.delete(id);
         this.freeSince.delete(id);
         this.stops.set(
           id,
@@ -113,6 +151,23 @@ export class Journeys {
         );
       }).catch(this.warn(id, "head for its next stop"));
     }
+  }
+
+  /** Notices a taxi that is driving its route and yet stands, with nothing it says it is waiting for. */
+  private noteStanding(taxi: number, state: CarState | null, now: number) {
+    const standing =
+      state !== null &&
+      state.routing === "set" &&
+      state.operationMode === "autonomous" &&
+      state.motion === "stopped" &&
+      state.slowingFor.length === 0;
+    if (!standing) {
+      this.standingSince.delete(taxi);
+      if (this.trouble.get(taxi) === STUCK) this.trouble.delete(taxi);
+      return;
+    }
+    if (!this.standingSince.has(taxi)) this.standingSince.set(taxi, now);
+    if (now - this.standingSince.get(taxi)! >= STUCK_AFTER_S * 1000) this.trouble.set(taxi, STUCK);
   }
 
   private order(taxi: number, act: () => Promise<void>) {

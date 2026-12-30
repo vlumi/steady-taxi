@@ -261,6 +261,12 @@ main {
   color: var(--ground);
 }
 
+.trouble {
+  margin: 1rem 0 -0.5rem;
+  color: var(--taxi);
+  font-size: 0.9rem;
+}
+
 .journey {
   display: flex;
   gap: 0.3rem;

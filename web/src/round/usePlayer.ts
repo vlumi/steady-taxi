@@ -1,6 +1,6 @@
 import type { CityState, Player, RoundState } from "@steady-taxi/protocol";
-import { useState } from "react";
-import { joinRound, leaveRound } from "../api.ts";
+import { useEffect, useState } from "react";
+import { actFor, joinRound, leaveRound } from "../api.ts";
 
 const STORED_AS = "steady-taxi-player";
 
@@ -28,6 +28,8 @@ export function usePlayer(round: RoundState, city: CityState) {
     joined?.cityStartedAt === city.startedAt
       ? round.players.find((other) => other.id === joined.id)
       : undefined;
+
+  useEffect(() => actFor(player?.id ?? null), [player?.id]);
 
   return {
     player,

@@ -119,8 +119,15 @@ async function command(method: string, path: string): Promise<void> {
   await request(path, { method });
 }
 
+let actingFor: number | null = null;
+/** Says which player this page's commands are from now on; a taxi takes them only from its own. */
+export const actFor = (player: number | null) => {
+  actingFor = player;
+};
+
 async function request(path: string, init: RequestInit) {
-  const response = await fetch(path, init);
+  const headers = { ...init.headers, ...(actingFor !== null && { "x-player": String(actingFor) }) };
+  const response = await fetch(path, { ...init, headers });
   if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
 }
 

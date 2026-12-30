@@ -69,6 +69,11 @@ export type AppOptions = {
 };
 
 class OffRoadError extends Error {}
+/** The taxi is another player's to command. */
+class NotYoursError extends Error {}
+
+/** The header in which a page says which player it acts for. */
+const PLAYER_HEADER = "x-player";
 
 const CITY_SETTINGS = {
   type: "object",
@@ -174,6 +179,15 @@ export async function buildApp({
     required: ["id"],
     properties: { id: { type: "integer" } },
   };
+
+  // No lock, only a guard against commanding somebody else's taxi by mistake: nothing checks who a page says it is.
+  app.addHook<TaxiParams>("preHandler", async (request) => {
+    if (!request.routeOptions.url?.startsWith("/api/taxis/:id/")) return;
+    const owner = round.ownerOf(request.params.id);
+    if (owner && Number(request.headers[PLAYER_HEADER]) !== owner.id) {
+      throw new NotYoursError(`taxi ${request.params.id} is ${owner.name}'s`);
+    }
+  });
 
   const onLaneClick = (action: string, act: (taxi: number, pose: Pose) => Promise<void>) =>
     app.post<TaxiParams & { Body: ClickRequest }>(
@@ -400,6 +414,7 @@ function flatten({ x, y }: { x: number; y: number }) {
 
 function statusOf(error: Error & { statusCode?: number }) {
   if (error instanceof OffRoadError) return 422;
+  if (error instanceof NotYoursError) return 403;
   if (error instanceof UnknownTaxiError || error instanceof UnknownPlayerError) return 404;
   if (error instanceof NotReadyError || error instanceof NotNowError) return 409;
   if (error instanceof CommandError) return 502;

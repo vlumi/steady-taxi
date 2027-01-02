@@ -8,7 +8,7 @@ Each taxi is a complete [Autoware](https://autoware.org) self-driving stack runn
 
 ## From far away
 
-There are three layers: web pages, one city, and the cars. They can all be on one machine, or the city on one and each player's cars on their own.
+There are three layers: web pages, one server, and the cars. They can all be on one machine, or the server on one and each player's cars on their own. The server holds any number of games; each game has a city of its own, and a page or a car is always in one game.
 
 ```mermaid
 flowchart LR
@@ -16,8 +16,8 @@ flowchart LR
     page["Web pages<br/>(React)"]
   end
 
-  subgraph CityHost["The city's machine"]
-    server["City server<br/>(Node)"]
+  subgraph CityHost["The server's machine"]
+    server["Server: the games,<br/>a city in each (Node)"]
     map[("Map library<br/>Lanelet2 files")]
   end
 
@@ -47,21 +47,42 @@ flowchart LR
 | Layer    | What it is                                        | What it is responsible for                                                               |
 | -------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Web page | A React app, in `web/`                            | Drawing the map and everything on it; turning clicks into requests                       |
-| City     | One Node process, in `server/`                    | Understanding the map, commanding the taxis, simulating the world, running the round     |
-| Agent    | One Node process per machine with cars, `agent/`  | Fetching the city's map, starting the cars on it, linking each to the city               |
+| Server   | One Node process, in `server/`                    | Holding the games; in each, the map, the taxis' commands, the world and the round        |
+| Agent    | One Node process per machine with cars, `agent/`  | Fetching the map of a game's city, starting the cars on it, linking each to the game     |
 | Car      | Two containers from the Autoware image, in `sim/` | Autoware decides how to drive; the bridge translates between Autoware and plain JSON     |
 | Protocol | Shared TypeScript types, in `protocol/`           | The shapes of the messages between the pages and the city, and between cars and the city |
 
-Four facts shape the rest:
+Five facts shape the rest:
 
+- **Games share nothing.** Each has its own map, clock, taxis, players and recordings, under its own path on the server. What follows describes one game; "the city" is that game's.
 - **The city is the only thing that knows about everything.** The page never talks to a taxi, and taxis never talk to each other.
 - **A taxi is a whole Autoware of its own**, on the machine of whoever brings it. Two taxis are two separate simulators that do not share anything; the city tells each one where the other is.
 - **Cars come to the city, not the other way round.** A car opens the connection, so the city needs to know nobody's address and a player's machine needs no open port.
 - **The map is the city's.** Every car fetches the files it loads from the city it links to, so that all of them drive on the same roads.
 
+## The API
+
+Everything a client does goes through one HTTP API, in JSON, whose shapes are the types in `protocol/`. The web page is one client of it and the car agent another; neither has any other way in, so a different page, a desktop program or a car that is not Autoware can take either's place.
+
+| Path                                 | What it is for                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `POST /api/games`                    | Makes a game from a name and, optionally, its city's settings; answers its id    |
+| `GET /api/maps`                      | The maps a city can be started on                                                |
+| `GET /api/games/<id>`                | What the game is called; 404 when there is none                                  |
+| `GET /api/games/<id>/stream`         | A WebSocket on which the game says how everything stands, many times a second    |
+| `GET /api/games/<id>/map`            | The roads of the game's city, for drawing                                        |
+| `…/round/…`                          | Joining and leaving, taking a taxi, being ready, and the city's steps of a round |
+| `…/taxis/<n>/…`                      | One taxi: place it, add a stop or waypoint, hold, resume, skip, clear            |
+| `…/world/…`, `…/shift`               | Obstacles, pedestrians, traffic, lights, and ending a shift                      |
+| `PUT …/city/settings`                | What the city starts with; the game's city and cars start again                  |
+| `…/recording`, `…/recordings`        | Recording the game's stream, and the recordings made                             |
+| `GET …/cars`, `GET …/car/map/<file>` | For cars: the link described next, and the files of the map a car is to load     |
+
+A game's id is a random UUID and the only thing that guards it. A page says which player it acts for in an `x-player` header, and a taken taxi obeys only its player; nothing proves either.
+
 ## The link between a car and the city
 
-The link is one WebSocket, opened by the car's side, carrying JSON (`protocol/src/carLink.ts`). It is the whole of what the city knows about a car, and it says nothing of Autoware: anything that can keep its end of it can be a taxi.
+The link is one WebSocket, opened by the car's side on the game's path, carrying JSON (`protocol/src/carLink.ts`). It is the whole of what the city knows about a car, and it says nothing of Autoware: anything that can keep its end of it can be a taxi.
 
 ```mermaid
 sequenceDiagram
@@ -133,7 +154,7 @@ Two things are adjusted when a car starts, without changing the image:
 - **Planning parameters** (`sim/car/tuning.yaml`): the speed cap is lifted so the lanes' own limits apply, acceleration and cornering are livelier, and the tolerance for "arrived" is wider.
 - **The map file**: the car loads the city's copy of the map, with higher speed limits and extra zebra crossings in it (see [The map](#the-map)).
 
-Time can also be sped up. With `TIME_SCALE` above 1, a third small container publishes a clock that runs that many times faster, and Autoware and the bridge take their time from it instead of from the machine. The server keeps a clock of its own at the same rate for the traffic, the lights and the shift, and tells the page the rate so that it can show durations in real seconds.
+Time can also be sped up. With a game's speed of time above 1, a third small container publishes a clock that runs that many times faster, and Autoware and the bridge take their time from it instead of from the machine. The server keeps a clock of its own at the same rate for the traffic, the lights and the shift, and tells the page the rate so that it can show durations in real seconds.
 
 ## What happens when you click
 
@@ -175,7 +196,7 @@ Two details are worth knowing:
 
 ## Inside the server
 
-The server is grouped by subject. Each group knows one thing; `main.ts` wires them together.
+The server is grouped by subject. Each group knows one thing. `games` holds the games and brings each to life from the other groups; `http` finds the game a request is for and hands it on.
 
 ```mermaid
 flowchart TB
@@ -211,7 +232,8 @@ flowchart TB
 | `world`     | Everything around the taxis that this project simulates itself                                                                                                           |
 | `game`      | The shift: where passengers wait, boarding, fares and tips, and when doors should be open                                                                                |
 | `recording` | Writing the stream of a session to a file that the page can replay                                                                                                       |
-| `http`      | The routes the page calls and the single stream it listens to                                                                                                            |
+| `games`     | The games: keeping each in a file, assembling one from the groups above when somebody first asks for it, and putting it away when it is left alone                       |
+| `http`      | The routes the page calls and the single stream it listens to, each under the path of a game                                                                             |
 
 ### The world around the taxi
 
@@ -298,16 +320,18 @@ Because one stream holds everything, **recording** is simply saving that stream,
 
 ## Starting and stopping
 
-`npm start` builds the page and then hands over to a small supervisor (`server/src/start.ts`), which starts two programs:
+`npm start` builds the page and then hands over to a small starter (`server/src/start.ts`), which starts two programs:
 
-- **The city.** It reads the settings saved from its page, if any, laid over the environment; makes sure the chosen map is in the library (downloading Autoware's sample map the first time, or drawing one of its own); works out the copy of the map the cars are to load; and serves its pages and the cars' link.
-- **This machine's car agent**, pointed at that city. It links, fetches the map, starts the containers of each of its cars and waits until each bridge answers, then passes state and commands along. Each car is its own Compose project with its bridge on its own local port.
+- **The server.** It holds no game until one is asked for. The starter asks it for the game kept for this machine, and makes one the first time.
+- **This machine's car agent**, given that game's link. It links to the game, fetches the map, starts the containers of each of its cars and waits until each bridge answers, then passes state and commands along and opens the game's page. Each car is its own Compose project with its bridge on its own local port and its map in its own directory.
 
-`npm run city` starts only the first and `npm run car` only the second, which is all that differs when they are on different machines.
+`npm run server` starts only the first and `npm run car` only the second, which is all that differs when they are on different machines.
 
-Some settings are part of what a car is started with: the clock it runs on, and the speed limits and crossings in the map file it loads. When one of these is changed from the city's page, the city saves the settings and exits with a code that asks to be started again, and the supervisor starts it again. Every car's link drops with it; each agent links again, finds that the city now wants another setup, and starts its car afresh. The pages reconnect and read the map afresh.
+A game is brought to life when somebody first asks for anything under its path: the server reads what is kept of it, makes sure its map is in the library (downloading Autoware's sample map the first time, or drawing one of its own), works out the copy of the map the cars are to load, and sets its world going. A game no page watches and no car is linked to is put away after ten minutes, and comes to life again the same way.
 
-`npm stop` stops a machine's car containers, which otherwise keep running between runs so that the next start is quick. The city keeps nothing between runs except recordings and those settings.
+Some settings are part of what a car is started with: the clock it runs on, and the speed limits and crossings in the map file it loads. When one of these is changed on the city's page, the server keeps the new settings, tells the game's pages, and closes the game, dropping its pages and its cars' links. The pages reconnect, which brings the game to life with the new settings, and read the map afresh; each agent links again, finds that the city now wants another setup, and starts its car afresh. Other games are not touched.
+
+`npm stop` stops a machine's car containers, which otherwise keep running between runs so that the next start is quick. The server keeps, under `data/`, each game's name and settings and its recordings; players, taxis and scores are not kept.
 
 ## Where to look next
 
@@ -316,6 +340,7 @@ Some settings are part of what a car is started with: the clock it runs on, and 
 | What a control does, and the settings | [README.md](README.md)                      |
 | What Autoware was found to need       | [PLAN.md](PLAN.md), "What is known to work" |
 | The messages between page and server  | `protocol/src/index.ts`                     |
+| How a game is put together            | `server/src/games/open.ts`                  |
 | The messages between a car and a city | `protocol/src/carLink.ts`                   |
 | What is said to Autoware              | `sim/bridge/bridge.py`                      |
 | How the pieces are wired              | `server/src/main.ts`                        |

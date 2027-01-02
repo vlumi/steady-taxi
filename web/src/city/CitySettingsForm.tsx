@@ -11,11 +11,14 @@ const SPEEDS = [
   { label: "Raised", speedLimitFactor: 1.67, speedLimitFloor: 30 },
 ];
 
-/** The settings the cars are started with: chosen here, then applied by starting the city again. */
-export function CitySettingsForm({ settings, run }: Props) {
-  const [draft, setDraft] = useState(settings);
-  const change = (changes: Partial<CitySettings>) => setDraft({ ...draft, ...changes });
-  const changed = JSON.stringify(draft) !== JSON.stringify(settings);
+/** The choices a game's city is started with. */
+export function CitySettingsFields({
+  draft,
+  change,
+}: {
+  draft: CitySettings;
+  change: (changes: Partial<CitySettings>) => void;
+}) {
   const speed = SPEEDS.find(
     (preset) =>
       preset.speedLimitFactor === draft.speedLimitFactor &&
@@ -52,6 +55,18 @@ export function CitySettingsForm({ settings, run }: Props) {
         chosen={draft.addedCrossings}
         onChoose={(addedCrossings) => change({ addedCrossings })}
       />
+    </>
+  );
+}
+
+/** The settings the cars are started with: chosen here, then applied by starting the city again. */
+export function CitySettingsForm({ settings, run }: Props) {
+  const [draft, setDraft] = useState(settings);
+  const changed = JSON.stringify(draft) !== JSON.stringify(settings);
+
+  return (
+    <>
+      <CitySettingsFields draft={draft} change={(changes) => setDraft({ ...draft, ...changes })} />
       <button
         className="wide primary"
         disabled={!changed}

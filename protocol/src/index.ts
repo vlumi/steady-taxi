@@ -197,7 +197,16 @@ export type MapInfo = {
   problems: string[];
 };
 
-/** What the city is started with. Changing any of it starts the city and the cars again. */
+/** Where everything about one game is reached on the server. */
+export const gamePath = (game: string) => `/api/games/${game}`;
+
+/** A game as somebody with its id sees it before entering. */
+export type GameInfo = { id: string; name: string };
+
+/** What a new game is asked for with; settings left out are the server's usual ones. */
+export type NewGame = { name: string; settings?: CitySettings };
+
+/** What a game's city is started with. Changing any of it starts the city and the cars again. */
 export type CitySettings = {
   /** The name of the map in the library. */
   map: string;
@@ -211,10 +220,12 @@ export type CitySettings = {
 };
 
 export type CityState = {
+  /** The name of the game the city is of. */
+  name: string;
   settings: CitySettings;
-  /** When the server started, in real milliseconds since the epoch; the map may differ after each start. */
+  /** When the city started, in real milliseconds since the epoch; the map may differ after each start. */
   startedAt: number;
-  /** Whether the cars and the server are about to start again with changed settings. */
+  /** Whether the city and its cars are about to start again with changed settings. */
   restarting: boolean;
 };
 

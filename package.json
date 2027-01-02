@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "npm run build --workspace web && node server/src/start.ts",
-    "city": "npm run build --workspace web && HOST=${HOST:-0.0.0.0} node server/src/start.ts --no-car",
+    "server": "npm run build --workspace web && HOST=${HOST:-0.0.0.0} node server/src/main.ts",
     "car": "node agent/src/main.ts",
     "stop": "sim/down.sh",
     "lint": "eslint .",

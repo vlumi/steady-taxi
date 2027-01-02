@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { startRecording, stopRecording, useRoadMap, useStream } from "../api.ts";
+import { gameLink, startRecording, stopRecording, useRoadMap, useStream } from "../api.ts";
 import { summaryOf } from "../controls/StatusList.tsx";
 import { RecordingLinks } from "../replay/RecordingLinks.tsx";
 import { phaseSecondsLeft } from "../round/phase.ts";
@@ -10,6 +10,7 @@ import { ShiftPanel } from "../shift/ShiftPanel.tsx";
 import { useViewSwitches } from "../view/useViewSwitches.ts";
 import { ViewControls } from "../view/ViewControls.tsx";
 import { WorldSettings } from "../world/WorldSettings.tsx";
+import { Invitation } from "../game/Invitation.tsx";
 import { CitySettingsForm } from "./CitySettingsForm.tsx";
 
 const NO_TAXI = 0;
@@ -45,7 +46,7 @@ export function CityPage() {
         />
       )}
       <aside className="panel">
-        <h1>Steady Taxi: the city</h1>
+        <h1>{city.name || "Steady Taxi"}: the city</h1>
         {city.restarting || !connected ? (
           <p className="hint">
             {city.restarting ? "The city is starting again…" : "Waiting for the city…"}
@@ -84,6 +85,7 @@ export function CityPage() {
               />
             </details>
             <RecordingLinks recording={recording} />
+            <Invitation />
           </>
         )}
         {error && (
@@ -92,7 +94,7 @@ export function CityPage() {
           </p>
         )}
         <p className="hint">
-          <a href={location.pathname}>Drive a taxi</a>
+          <a href={gameLink()}>Drive a taxi</a>
         </p>
       </aside>
       {connected && (

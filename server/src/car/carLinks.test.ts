@@ -139,3 +139,20 @@ test("a car that speaks another version, or before saying hello, is turned away"
   expect(rude.closed).toHaveBeenCalled();
   expect(fleet.taxis).toEqual([]);
 });
+
+test("closing drops every link, and the cars are not counted as having left", () => {
+  const { hooks, links } = setUp();
+  const ann = car(links);
+  const bo = car(links);
+  ann.hello("a");
+  bo.hello("b");
+  bo.drops();
+
+  links.close();
+  ann.drops();
+  vi.advanceTimersByTime(GRACE_MS);
+
+  expect(ann.closed).toHaveBeenCalledWith(1012, "the city is starting again");
+  expect(bo.closed).not.toHaveBeenCalled();
+  expect(hooks.left).not.toHaveBeenCalled();
+});

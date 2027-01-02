@@ -2,12 +2,12 @@ import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CAR_MAP_FILES, CAR_MAP_PATH, type CarSetup } from "@steady-taxi/protocol";
+import { CAR_MAP_FILES, carMapPath, type CarSetup } from "@steady-taxi/protocol";
 
 const SIM = join(import.meta.dirname, "../../sim");
 const GENERATED = join(SIM, "generated");
-/** Where the car's map is kept; compose.yaml mounts it. */
-const MAP = join(GENERATED, "map");
+/** Where a slot's car has its map, beside compose.yaml, which mounts it. */
+const mapOf = (slot: number) => `generated/map-${slot}`;
 /** The bridge of the car in slot n listens on this port plus n. */
 const BRIDGE_PORT_BEFORE_FIRST = 8764;
 
@@ -31,13 +31,13 @@ export async function keyOf(slot: number) {
  * Makes sure this machine's car in a slot runs, set up as the city asks: started if it is
  * not running, and started afresh with the city's map if it was set up for something else.
  */
-export async function ensureCar(slot: number, setup: CarSetup, city: string) {
+export async function ensureCar(slot: number, setup: CarSetup, city: string, game: string) {
   const marker = join(GENERATED, `car-${slot}.json`);
   const runningAs = await readFile(marker, "utf8").catch(() => "");
   const wanted = JSON.stringify({ ...setup, car: await carFilesVersion() });
   if (runningAs !== wanted) {
     await compose(slot, setup, ["down"]);
-    await fetchMap(city);
+    await fetchMap(slot, city, game);
   }
   await compose(slot, setup, ["up", "--detach", "--wait"]);
   await writeFile(marker, wanted);
@@ -59,13 +59,14 @@ async function carFilesVersion() {
   return hash.digest("hex").slice(0, 16);
 }
 
-async function fetchMap(city: string) {
-  await mkdir(MAP, { recursive: true });
+async function fetchMap(slot: number, city: string, game: string) {
+  const directory = join(SIM, mapOf(slot));
+  await mkdir(directory, { recursive: true });
   for (const name of CAR_MAP_FILES) {
-    const response = await fetch(new URL(`${CAR_MAP_PATH}/${name}`, city));
-    if (response.status === 404) await rm(join(MAP, name), { force: true });
+    const response = await fetch(new URL(`${carMapPath(game)}/${name}`, city));
+    if (response.status === 404) await rm(join(directory, name), { force: true });
     else if (!response.ok) throw new Error(`could not fetch ${name}: ${response.status}`);
-    else await writeFile(join(MAP, name), Buffer.from(await response.arrayBuffer()));
+    else await writeFile(join(directory, name), Buffer.from(await response.arrayBuffer()));
   }
 }
 
@@ -75,6 +76,7 @@ function compose(slot: number, { timeScale }: CarSetup, args: string[]) {
   const env = {
     ...process.env,
     BRIDGE_PORT: String(BRIDGE_PORT_BEFORE_FIRST + slot),
+    MAP_DIR: `./${mapOf(slot)}`,
     TIME_SCALE: String(timeScale),
     USE_SIM_TIME: String(sped),
     // Stopping names the clock's profile whatever the speed, so that a clock left running goes too.

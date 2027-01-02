@@ -12,15 +12,15 @@ One taxi drives the sample map at its speed limits, and a shift of passengers gi
 
 There are three parts, and only one of them listens for the others:
 
-| Part     | What it is                                                                                 | Started with   | Listens on          |
-| -------- | ------------------------------------------------------------------------------------------ | -------------- | ------------------- |
-| The city | Holds the map, the traffic, the lights, the passengers and the round, and serves the pages | `npm run city` | Port 3000           |
-| A car    | One Autoware stack in Docker for each taxi. It connects to a city; nothing connects to it  | `npm run car`  | Nothing others need |
-| A page   | A browser tab, opened at the city's address, wherever the cars are                         | A browser      | Nothing             |
+| Part       | What it is                                                                                      | Started with     | Listens on          |
+| ---------- | ----------------------------------------------------------------------------------------------- | ---------------- | ------------------- |
+| The server | Holds the games, each with a city of its own, passes data between the players, serves the pages | `npm run server` | Port 3000           |
+| A car      | One Autoware stack in Docker for each taxi. It connects to a game; nothing connects to it       | `npm run car`    | Nothing others need |
+| A page     | A browser tab, opened at the server's address, wherever the cars are                            | A browser        | Nothing             |
 
-`npm start` is the city and one car together, for the usual case of everything on one machine.
+`npm start` is the server, a game and one car together, for the usual case of everything on one machine.
 
-It needs Node.js 26, and Docker wherever a car runs. The first start downloads Autoware's sample map (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large; set `MAP_PATH` to use another map directory.
+It needs Node.js 26, and Docker wherever a car runs. The first game on Autoware's sample map downloads it (16 MB, copyright TIER IV) into `~/autoware_data/maps/sample-map-planning`, and Docker pulls the Autoware image, which is large.
 
 ### Everything on one machine
 
@@ -36,77 +36,72 @@ Then, each time:
 npm start
 ```
 
-Then open <http://127.0.0.1:3000>. The car links itself to the city as a taxi once its Autoware stack answers, which takes about half a minute. Ctrl-C stops the city and leaves the car's containers running for a quicker start next time; `npm stop` shuts down every car on the machine.
+This starts the server, makes a game called Home the first time and keeps it for later, starts a car in it, and opens the game's page in the browser. The car becomes a taxi once its Autoware stack answers, which takes about half a minute. Ctrl-C stops the server and leaves the car's containers running for a quicker start next time; `npm stop` shuts down every car on the machine.
 
 For two cars:
 
 ```sh
-TAXIS=2 npm start
+npm start -- --taxis 2
 ```
 
-Run only one `npm start` or `npm run city` on a machine: a second one fails with `EADDRINUSE`, because the first already has port 3000. To add a car to a city that is already running, use `npm run car`.
+Run only one `npm start` or `npm run server` on a machine: a second one fails with `EADDRINUSE`, because the first already has port 3000. To add a car to a game that is already running, use `npm run car`.
 
-### A city on one machine, cars on the others
+### A server on one machine, cars on the others
 
-On the machine that hosts the city:
+On the machine that hosts the games:
 
 ```sh
-npm run city
+npm run server
 ```
 
-On each player's machine, say first where the city is, with the host name or IP address of its machine in place of this one:
+It listens on every network interface, so that others can reach it, and needs no Docker. Open `http://SERVER-ADDRESS:3000` in a browser, with the host name or IP address of that machine, and make a game there. In the game, **Invite players, bring a car** shows two things to copy and pass on:
+
+- **The game's link**, which is all a browser needs to join.
+- **The command that brings a car**, to run on each player's machine in a checkout of this repository. It is the link again, handed to `npm run car`:
 
 ```sh
-export CITY=http://192.168.1.20:3000
+npm run car -- "http://SERVER-ADDRESS:3000/?game=…"
 ```
 
-Then bring a car, with the player's own name:
+The car fetches the map of the game's city, starts on it, links itself to the game and opens the game's page in the browser. Some things it can be told besides:
 
-```sh
-npm run car -- --name Ann
-```
+- `--name Ann` brings the car for the player who joins as Ann: the taxi is theirs when they do, and the page opens with the name filled in. A car brought for nobody goes to the first player without a taxi.
+- `--taxis 2` brings two.
+- `--slot 2` is for a machine where a car already runs: each needs slots of its own.
+- `--no-open` leaves the browser alone.
 
-Each player then opens the same address in a browser and joins as Ann. The page always comes from the city, never from the machine the car is on.
-
-- `npm run city` starts the city alone and listens on every network interface, so that others can reach it. It needs no Docker.
-- `npm run car` fetches the city's map, starts a car on it and links it to the city. `--name` is the name its player joins with: the taxi is theirs when they do. `--taxis 2` brings two.
-- When the city starts again with another map or speed of time, every linked car fetches the new map and starts again by itself.
-- A car whose link drops stays in the fleet for half a minute, and is the same taxi when it comes back.
+A car whose link drops stays in the game for half a minute, and is the same taxi when it comes back.
 
 ### The same split on one machine
 
-The two commands also work side by side on one machine, in two terminals, which is the way to try the split out:
-
-In one terminal:
+The two commands also work side by side on one machine, in two terminals, which is the way to try the split out. In one terminal:
 
 ```sh
-npm run city
+npm run server
 ```
 
-In another, with `CITY` not set, so that the car looks for the city at `http://127.0.0.1:3000`:
+Make a game at <http://127.0.0.1:3000>, copy its car command, and run it in another terminal.
 
-```sh
-npm run car -- --name Ann
-```
+### Games
 
-The page is at <http://127.0.0.1:3000> as before. A second car on the same machine, whether beside `npm start` or beside another `npm run car`, needs slots of its own:
+A server holds any number of games at once. Each has its own city, with its own map and settings, and its own taxis, players, round and recordings; nothing in one is seen from another.
 
-```sh
-npm run car -- --name Bo --slot 2
-```
+- A game is reached by its link, which carries its id. Nothing lists the games, so the link is the invitation, and anybody who has it can join the game, bring a car to it and change its settings. Nothing checks who is who.
+- The page the server's address opens is where a game is made, with a name and the choices for its city, or entered by a pasted link. It also lists the games that browser has been in.
+- Games are kept in `data/games` and come back when the server is started again, with their settings; players and taxis are not kept. A game nobody watches and no car is linked to is put away after ten minutes and opens again when somebody comes.
 
 ### What each machine needs
 
-A machine with cars needs Docker, the Autoware image, and about two processor cores and 2 GB of memory for each taxi; the city's needs next to nothing. At twice the speed of time everything runs twice as fast, the cars, the traffic, the lights and the shift, and each car needs four to five cores.
+A machine with cars needs Docker, the Autoware image, and about two processor cores and 2 GB of memory for each taxi; the server's needs next to nothing. At twice the speed of time everything in a game runs twice as fast, the cars, the traffic, the lights and the shift, and each of its cars needs four to five cores.
 
-A taxi somebody has taken obeys only that player's page, which guards against mistakes. Nothing checks who is who, though: anybody who can reach the city can join under any name, link a car and change the settings.
+A taxi somebody has taken obeys only that player's page, which guards against mistakes, not against anybody who means to.
 
 ## The pages
 
-There are two pages, both served by the city, and any number of browsers can have them open at once; each sees what the others change. With the city on another machine, put its address in place of `127.0.0.1`.
+A game has two pages, and any number of browsers can have them open at once; each sees what the others change.
 
-- <http://127.0.0.1:3000> is where a taxi is driven from.
-- <http://127.0.0.1:3000/?city> is the city's own page. It shows everything that goes on, drives no taxi, and has the settings.
+- `http://SERVER-ADDRESS:3000/?game=…` is where a taxi is driven from.
+- The same address with `&city` added is the page of the game's city, linked from the first. It shows everything that goes on, drives no taxi, and has the settings.
 
 ### Driving a taxi
 
@@ -139,13 +134,13 @@ The first group changes at once:
 - **Pedestrians using the crossings** sends people over the zebra crossings of their own accord, a few or many.
 - **Traffic lights** run on a fixed cycle at each junction, and the taxi obeys them; they can be switched off, and the taxi then treats the junctions as unsignalled.
 
-The second group, under **What the cars start with**, is the map, the speed of time, the speed limits and the added zebra crossings. The cars take these in when they start, so applying a change stops everything, starts the cars again and brings the pages back by themselves, about half a minute per taxi. Besides the map's own crossings there can be one over every arm of every junction that had none; the cars load a copy of the map with those added, which they fetch from the city.
+The second group, under **What the cars start with**, is the map, the speed of time, the speed limits and the added zebra crossings, the same choices a game is made with. The cars take these in when they start, so applying a change starts the game's city and its cars again and brings the pages back by themselves, about half a minute per taxi; players join again afterwards. Other games on the server carry on. Besides the map's own crossings there can be one over every arm of every junction that had none; the cars load a copy of the map with those added, which they fetch from the city.
 
-Everything chosen here is saved in `settings.json`, with the round's level, so the city starts the way it was left; what is saved wins over the environment variables below.
+Everything chosen here is kept with the game, and so is the round's level, so the game goes on the way it was left.
 
 ## Recording and replaying
 
-**Record** saves the session to a file in `recordings/`, about a megabyte a minute, until it is pressed again. The panel then lists the latest recordings; a link plays one back with a scrubber and speeds up to 8×.
+**Record** saves the session to a file in the game's directory under `data/recordings/`, about a megabyte a minute, until it is pressed again. The panel then lists the latest recordings; a link plays one back with a scrubber and speeds up to 8×.
 
 A recording holds the map as well as the session, so it plays without the simulator or the server. To show one on a web page, publish the contents of `web/dist` with the recording beside them and open `index.html?replay=<the recording's file name>`.
 
@@ -161,25 +156,14 @@ The city's page lists the maps to choose from:
 
 ## Settings
 
-The environment sets what the city starts with the first time. `MAP`, `TIME_SCALE`, `SPEED_LIMIT_FACTOR`, `SPEED_LIMIT_FLOOR` and `ADDED_CROSSINGS` can be changed from the city's page afterwards, and what is saved there wins.
+Everything about a game is chosen on its pages. The environment sets only where the server listens and where it keeps things:
 
-| Variable             | Default                | Meaning                                                                                                   |
-| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `PORT`, `HOST`       | `3000`, `127.0.0.1`    | Where the city listens; `npm run city` listens on every interface (`0.0.0.0`) unless `HOST` is set        |
-| `MAPS_DIR`           | `~/autoware_data/maps` | The library: one directory per map                                                                        |
-| `MAP`                | `sample-map-planning`  | The name of the map in the library to start on                                                            |
-| `MAP_PATH`           |                        | A map directory to use whatever the library holds                                                         |
-| `ADDED_CROSSINGS`    | `all`                  | Which junctions get a zebra crossing the map lacks: `all`, `unsignalled` (those without lights) or `none` |
-| `TIME_SCALE`         | `1`                    | How many times faster than real time everything runs                                                      |
-| `SPEED_LIMIT_FACTOR` | `1.67`                 | What the map's speed limits are multiplied by                                                             |
-| `SPEED_LIMIT_FLOOR`  | `30`                   | The lowest speed limit, in km/h, any lane is left with                                                    |
-| `CAR_GRACE_S`        | `30`                   | How long a taxi whose car has lost its link is kept for it to come back                                   |
-| `MAX_SNAP_DISTANCE`  | `10`                   | How far, in metres, a click may be from a lane                                                            |
-| `SETTINGS_FILE`      | `settings.json`        | Where the settings changed from the city's page are kept                                                  |
-| `RECORDINGS_DIR`     | `recordings`           | Where recordings are written                                                                              |
-| `LOG_LEVEL`          | `info`                 | Log level of the city                                                                                     |
-
-The car agent takes `--city` (or `CITY`, default `http://127.0.0.1:3000`), `--name` (`PLAYER`), `--taxis` (`TAXIS`, default 1) and `--slot` (`SLOT`, default 1), the first of the slots its cars take on the machine, for when other cars already run there. `npm start` passes `TAXIS` on to its own agent.
+| Variable       | Default                | Meaning                                                                                                |
+| -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PORT`, `HOST` | `3000`, `127.0.0.1`    | Where the server listens; `npm run server` listens on every interface (`0.0.0.0`) unless `HOST` is set |
+| `MAPS_DIR`     | `~/autoware_data/maps` | The library: one directory per map                                                                     |
+| `DATA_DIR`     | `data`                 | Where the games and their recordings are kept                                                          |
+| `LOG_LEVEL`    | `info`                 | Log level of the server and of the car agent                                                           |
 
 ## Layout
 
@@ -190,13 +174,13 @@ sim/cyclonedds.xml    DDS config that works inside Docker Desktop's VM
 sim/car/              changes to Autoware's planning parameters, applied when the car starts
 sim/bridge/           exposes the car's AD API as JSON over HTTP and WebSocket
 sim/clock/            the clock the car runs on when time is sped up
-protocol/             types shared by the city, its pages and the cars
-agent/                runs a machine's cars and links them to a city
-server/               Node back end: reads the map, drives the car, runs the shift and the world around the taxi
+protocol/             types shared by the server, its pages and the cars
+agent/                runs a machine's cars and links them to a game
+server/               Node back end: holds the games; in each reads the map, drives the cars, runs the shift and the world
 web/                  React page: draws the map, the taxi and its route
 tools/poses.py        reads a Lanelet2 map and prints lanelets in the map's local coordinates
 ```
 
 ## Limits
 
-This is a toy for learning how Autoware behaves. Nothing checks who connects to a city, so it belongs on a network you trust. Nothing here is a safety or quality claim about Autoware.
+This is a toy for learning how Autoware behaves. Nothing checks who connects to a server, and anybody who reaches it can make games on it, so it belongs on a network you trust. Nothing here is a safety or quality claim about Autoware.

@@ -1,17 +1,23 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig, RESTART_EXIT_CODE } from "./config.ts";
-import { asEnvironment, savedSettings } from "./settings.ts";
+import type { GameInfo, NewGame } from "@steady-taxi/protocol";
+import { gamePath } from "@steady-taxi/protocol";
+import { loadConfig } from "./config.ts";
 
 /**
- * Starts the city with the settings saved from the page, and starts it again whenever it
- * exits asking for that because they were changed. Unless told `--no-car`, it also starts
- * this machine's own car, which links itself to the city like anybody else's.
+ * Everything on one machine: starts the server, makes sure it holds a game of this machine's
+ * own, and starts this machine's car in that game, which opens the game's page. Arguments
+ * are passed on to the car.
  */
 const root = join(import.meta.dirname, "../..");
+const config = loadConfig();
+const server = `http://127.0.0.1:${config.port}`;
+const RETRY_MS = 300;
+
 const running = new Set<ChildProcess>();
-const run = (script: string, env: NodeJS.ProcessEnv) => {
-  const child = spawn(process.execPath, [script], { cwd: root, env, stdio: "inherit" });
+const run = (script: string, args: string[] = []) => {
+  const child = spawn(process.execPath, [script, ...args], { cwd: root, stdio: "inherit" });
   running.add(child);
   return new Promise<number>((resolve) =>
     child.on("exit", (code) => {
@@ -20,24 +26,46 @@ const run = (script: string, env: NodeJS.ProcessEnv) => {
     }),
   );
 };
-const stop = () => {
+const stop = (code = 0) => {
   for (const child of running) child.kill();
-  process.exit(0);
+  process.exit(code);
 };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
 
-if (!process.argv.includes("--no-car")) {
-  const { port } = loadConfig();
-  void run("agent/src/main.ts", { CITY: `http://127.0.0.1:${port}`, ...process.env });
+void run("server/src/main.ts").then(stop);
+void run("agent/src/main.ts", [await homeGameLink(), ...process.argv.slice(2)]);
+
+/** The link of the game kept for this machine, made the first time and whenever it is gone. */
+async function homeGameLink() {
+  const kept = join(config.dataDir, "home-game");
+  const id = await readFile(kept, "utf8").catch(() => "");
+  const known = id && (await served(gamePath(id)));
+  if (known && known.ok) return linkOf(id);
+
+  const made = await served("/api/games", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Home" } satisfies NewGame),
+  });
+  if (!made.ok) throw new Error(`the server would not make a game: ${made.status}`);
+  const game = (await made.json()) as GameInfo;
+  await mkdir(config.dataDir, { recursive: true });
+  await writeFile(kept, game.id);
+  return linkOf(game.id);
 }
 
-for (;;) {
-  const saved = savedSettings(loadConfig().settingsFile).start ?? {};
-  const env = { ...process.env, ...asEnvironment(saved), STEADY_TAXI_SUPERVISED: "1" };
-  const served = await run("server/src/main.ts", env);
-  if (served !== RESTART_EXIT_CODE) {
-    for (const child of running) child.kill();
-    process.exit(served);
+function linkOf(id: string) {
+  return `${server}/?game=${id}`;
+}
+
+/** Asks the server, waiting for it while it is still starting. */
+async function served(path: string, init?: RequestInit): Promise<Response> {
+  for (;;) {
+    try {
+      return await fetch(server + path, init);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    }
   }
 }

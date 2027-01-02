@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchRecordings } from "../api.ts";
+import { fetchRecordings, gameId, recordingPath } from "../api.ts";
 
 const SHOWN = 5;
 
@@ -18,7 +18,7 @@ export function RecordingLinks({ recording }: { recording: string | null }) {
       <ul className="recordings">
         {names.slice(0, SHOWN).map((name) => (
           <li key={name}>
-            <a href={`?replay=${encodeURIComponent(`/api/recordings/${name}`)}`}>{name}</a>
+            <a href={`?game=${gameId}&replay=${encodeURIComponent(recordingPath(name))}`}>{name}</a>
           </li>
         ))}
       </ul>

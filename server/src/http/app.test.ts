@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CarState, MapInfo } from "@steady-taxi/protocol";
+import type { CarState, MapInfo, NewGame } from "@steady-taxi/protocol";
 import { pino } from "pino";
 import { expect, test, vi } from "vitest";
 import { gameClock } from "../clock.ts";
@@ -13,6 +13,8 @@ import { shiftBeginner } from "../game/beginShift.ts";
 import { Dispatcher } from "../game/dispatcher.ts";
 import { Round } from "../game/round.ts";
 import { Shift } from "../game/shift.ts";
+import { gameFrom } from "../games/game.ts";
+import { UnknownGameError, type Games } from "../games/games.ts";
 import type { Crosswalk } from "../map/crosswalks.ts";
 import { distance } from "../map/geometry.ts";
 import { laneGraphOf } from "../map/graph.ts";
@@ -73,6 +75,8 @@ const MAPS: MapInfo[] = [
   { name: "sample-map-planning", title: "Sample", present: true, problems: [] },
   { name: "broken", title: "Broken", present: true, problems: ["no lanes"] },
 ];
+const GAME = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
+const G = `/api/games/${GAME}`;
 const CITY = {
   map: "sample-map-planning",
   timeScale: 1,
@@ -81,7 +85,7 @@ const CITY = {
   addedCrossings: "all" as const,
 };
 
-async function appWith(state: CarState | null, supervised = true) {
+async function appWith(state: CarState | null) {
   const bridge = {
     initialize: vi.fn(async () => {}),
     setRoute: vi.fn(async () => {}),
@@ -117,14 +121,10 @@ async function appWith(state: CarState | null, supervised = true) {
     },
     { countdown: 5000, results: 30_000, waitForUnready: 120_000 },
   );
-  const restartWith = vi.fn();
-  const { app } = await buildApp({
-    city: {
-      settings: CITY,
-      startedAt: 1000,
-      maps: async () => MAPS,
-      restartWith: supervised ? restartWith : undefined,
-    },
+  const game = gameFrom({
+    id: GAME,
+    name: "Test",
+    settings: CITY,
     clock: gameClock(1),
     fleet,
     journeys,
@@ -140,8 +140,16 @@ async function appWith(state: CarState | null, supervised = true) {
     trafficLights: [],
     stopLines: [stopLine],
     recordingsDir: await mkdtemp(join(tmpdir(), "steady-taxi-")),
-    maxSnapDistance: 5,
   });
+  const games = {
+    create: vi.fn(async ({ name }: NewGame) => ({ id: GAME, name })),
+    open: async (id: string) => {
+      if (id !== GAME) throw new UnknownGameError("there is no such game");
+      return game;
+    },
+    change: vi.fn(async () => {}),
+  };
+  const app = await buildApp({ games: games as unknown as Games, maps: async () => MAPS });
   return {
     app,
     bridge,
@@ -154,14 +162,14 @@ async function appWith(state: CarState | null, supervised = true) {
     footfall,
     signals,
     traffic,
-    restartWith,
+    games,
   };
 }
 
 test("serves stop lines with where their signs stand", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "GET", url: "/api/map" });
+  const response = await app.inject({ method: "GET", url: `${G}/map` });
 
   expect(response.json().stopLines).toEqual([
     {
@@ -178,7 +186,7 @@ test("serves stop lines with where their signs stand", async () => {
 test("serves lane bounds in two dimensions, rounded to centimetres", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "GET", url: "/api/map" });
+  const response = await app.inject({ method: "GET", url: `${G}/map` });
 
   expect(response.json().crossings).toHaveLength(1);
   expect(response.json().lanelets[0]).toEqual({
@@ -201,7 +209,7 @@ test("a stop click adds the nearest lane pose to the taxi's stops", async () => 
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/stops",
+    url: `${G}/taxis/1/stops`,
     payload: { x: 6, y: 0.8 },
   });
 
@@ -212,11 +220,11 @@ test("a stop click adds the nearest lane pose to the taxi's stops", async () => 
 test("the last stop is taken back over HTTP", async () => {
   const { app, journeys } = await appWith(parked);
   const click = (x: number) =>
-    app.inject({ method: "POST", url: "/api/taxis/1/stops", payload: { x, y: 0 } });
+    app.inject({ method: "POST", url: `${G}/taxis/1/stops`, payload: { x, y: 0 } });
   await click(4);
   await click(9);
 
-  const response = await app.inject({ method: "DELETE", url: "/api/taxis/1/stops/last" });
+  const response = await app.inject({ method: "DELETE", url: `${G}/taxis/1/stops/last` });
 
   expect(response.statusCode).toBe(204);
   expect(journeys.of(1).stops).toEqual([{ x: 4, y: 0, z: 2, yaw: 0 }]);
@@ -228,7 +236,7 @@ test("a waypoint click reroutes through it", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/waypoints",
+    url: `${G}/taxis/1/waypoints`,
     payload: { x: 4, y: 0 },
   });
 
@@ -241,13 +249,13 @@ test("a waypoint click reroutes through it", async () => {
 
 test("stop holds the taxi, go lets it on, and clearing the route drops its stops", async () => {
   const { app, bridge, journeys } = await appWith({ ...parked, routing: "set" });
-  await app.inject({ method: "POST", url: "/api/taxis/1/stops", payload: { x: 4, y: 0 } });
+  await app.inject({ method: "POST", url: `${G}/taxis/1/stops`, payload: { x: 4, y: 0 } });
 
-  const stop = await app.inject({ method: "POST", url: "/api/taxis/1/stop" });
+  const stop = await app.inject({ method: "POST", url: `${G}/taxis/1/stop` });
   expect(journeys.of(1).held).toBe(true);
-  const go = await app.inject({ method: "POST", url: "/api/taxis/1/go" });
+  const go = await app.inject({ method: "POST", url: `${G}/taxis/1/go` });
   expect(journeys.of(1).held).toBe(false);
-  const clear = await app.inject({ method: "DELETE", url: "/api/taxis/1/route" });
+  const clear = await app.inject({ method: "DELETE", url: `${G}/taxis/1/route` });
 
   expect([go.statusCode, stop.statusCode, clear.statusCode]).toEqual([204, 204, 204]);
   expect(bridge.stop).toHaveBeenCalled();
@@ -258,7 +266,7 @@ test("stop holds the taxi, go lets it on, and clearing the route drops its stops
 test("previews the lane pose a click would use", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "GET", url: "/api/map/lane-pose?x=6&y=0.8" });
+  const response = await app.inject({ method: "GET", url: `${G}/map/lane-pose?x=6&y=0.8` });
 
   expect(response.json()).toEqual({ x: 6, y: 0, z: 2, yaw: 0 });
 });
@@ -268,7 +276,7 @@ test("places the car on the lane nearest the click", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/position",
+    url: `${G}/taxis/1/position`,
     payload: { x: 3, y: -0.5 },
   });
 
@@ -281,7 +289,7 @@ test("refuses a click too far from any lane", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/stops",
+    url: `${G}/taxis/1/stops`,
     payload: { x: 5, y: 40 },
   });
 
@@ -294,7 +302,7 @@ test("refuses to drive while the car is disconnected", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/stops",
+    url: `${G}/taxis/1/stops`,
     payload: { x: 5, y: 0 },
   });
 
@@ -306,7 +314,7 @@ test("rejects a click without coordinates", async () => {
 
   const response = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/stops",
+    url: `${G}/taxis/1/stops`,
     payload: {},
   });
 
@@ -316,16 +324,16 @@ test("rejects a click without coordinates", async () => {
 test("a shift is started and ended over HTTP", async () => {
   const { app, shift } = await appWith(parked);
 
-  await app.inject({ method: "POST", url: "/api/round/shift" });
+  await app.inject({ method: "POST", url: `${G}/round/shift` });
   expect(shift.snapshot.running).toBe(true);
-  await app.inject({ method: "DELETE", url: "/api/shift" });
+  await app.inject({ method: "DELETE", url: `${G}/shift` });
   expect(shift.snapshot.running).toBe(false);
 });
 
 test("an obstacle is placed exactly where clicked, at the lane's height and heading", async () => {
   const { app, world } = await appWith(parked);
 
-  await app.inject({ method: "POST", url: "/api/world/cars", payload: { x: 4, y: 0.9 } });
+  await app.inject({ method: "POST", url: `${G}/world/cars`, payload: { x: 4, y: 0.9 } });
 
   expect(world.objects).toMatchObject([{ kind: "car", x: 4, y: 0.9, z: 2, yaw: 0 }]);
 });
@@ -333,22 +341,22 @@ test("an obstacle is placed exactly where clicked, at the lane's height and head
 test("obstacles are removed one at a click or all at once", async () => {
   const { app, world } = await appWith(parked);
   const click = (x: number) =>
-    app.inject({ method: "POST", url: "/api/world/pedestrians", payload: { x, y: 0 } });
+    app.inject({ method: "POST", url: `${G}/world/pedestrians`, payload: { x, y: 0 } });
   await click(1);
   await click(8);
   await click(9);
 
-  await app.inject({ method: "DELETE", url: "/api/world/objects?x=1.5&y=0" });
+  await app.inject({ method: "DELETE", url: `${G}/world/objects?x=1.5&y=0` });
   expect(world.objects.map((object) => object.x)).toEqual([8, 9]);
 
-  await app.inject({ method: "DELETE", url: "/api/world/objects" });
+  await app.inject({ method: "DELETE", url: `${G}/world/objects` });
   expect(world.objects).toEqual([]);
 });
 
 test("a pedestrian put down at a crossing walks across from the nearer kerb", async () => {
   const { app, world } = await appWith(parked);
 
-  await app.inject({ method: "POST", url: "/api/world/pedestrians", payload: { x: 101, y: 2 } });
+  await app.inject({ method: "POST", url: `${G}/world/pedestrians`, payload: { x: 101, y: 2 } });
 
   expect(world.objects).toMatchObject([{ kind: "pedestrian", x: 101, y: 5, speed: 1.3 }]);
   expect(world.objects[0]?.yaw).toBeCloseTo(-Math.PI / 2);
@@ -357,7 +365,7 @@ test("a pedestrian put down at a crossing walks across from the nearer kerb", as
 test("the footfall level is set over HTTP and refuses unknown levels", async () => {
   const { app, footfall } = await appWith(parked);
   const set = (level: string) =>
-    app.inject({ method: "PUT", url: "/api/world/footfall", payload: { level } });
+    app.inject({ method: "PUT", url: `${G}/world/footfall`, payload: { level } });
 
   expect((await set("many")).statusCode).toBe(204);
   expect(footfall.level).toBe("many");
@@ -367,7 +375,7 @@ test("the footfall level is set over HTTP and refuses unknown levels", async () 
 test("the traffic lights are switched off and on over HTTP", async () => {
   const { app, signals } = await appWith(parked);
 
-  await app.inject({ method: "PUT", url: "/api/world/signals", payload: { enabled: false } });
+  await app.inject({ method: "PUT", url: `${G}/world/signals`, payload: { enabled: false } });
 
   expect(signals.enabled).toBe(false);
 });
@@ -375,7 +383,7 @@ test("the traffic lights are switched off and on over HTTP", async () => {
 test("the traffic level is set over HTTP", async () => {
   const { app, traffic } = await appWith(parked);
 
-  await app.inject({ method: "PUT", url: "/api/world/traffic", payload: { level: "heavy" } });
+  await app.inject({ method: "PUT", url: `${G}/world/traffic`, payload: { level: "heavy" } });
 
   expect(traffic.level).toBe("heavy");
 });
@@ -383,10 +391,10 @@ test("the traffic level is set over HTTP", async () => {
 test("a recording is started, listed, served and stopped over HTTP", async () => {
   const { app } = await appWith(parked);
 
-  await app.inject({ method: "POST", url: "/api/recording" });
-  const [name] = (await app.inject({ method: "GET", url: "/api/recordings" })).json();
-  await app.inject({ method: "DELETE", url: "/api/recording" });
-  const file = await app.inject({ method: "GET", url: `/api/recordings/${name}` });
+  await app.inject({ method: "POST", url: `${G}/recording` });
+  const [name] = (await app.inject({ method: "GET", url: `${G}/recordings` })).json();
+  await app.inject({ method: "DELETE", url: `${G}/recording` });
+  const file = await app.inject({ method: "GET", url: `${G}/recordings/${name}` });
 
   expect(name).toMatch(/^\d{4}-\d\d-\d\dT/);
   expect(JSON.parse(file.body.split("\n")[0]!)).toHaveProperty("map.lanelets");
@@ -395,7 +403,7 @@ test("a recording is started, listed, served and stopped over HTTP", async () =>
 test("a recording's name cannot reach outside the recordings directory", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "GET", url: "/api/recordings/..%2Fpackage" });
+  const response = await app.inject({ method: "GET", url: `${G}/recordings/..%2Fpackage` });
 
   expect(response.statusCode).toBe(400);
 });
@@ -403,7 +411,7 @@ test("a recording's name cannot reach outside the recordings directory", async (
 test("a command for a taxi that does not exist is not found", async () => {
   const { app } = await appWith(parked);
 
-  const response = await app.inject({ method: "POST", url: "/api/taxis/7/go" });
+  const response = await app.inject({ method: "POST", url: `${G}/taxis/7/go` });
 
   expect(response.statusCode).toBe(404);
   expect(response.json()).toEqual({ error: "there is no taxi 7" });
@@ -411,11 +419,11 @@ test("a command for a taxi that does not exist is not found", async () => {
 
 test("a placed taxi cannot be moved during a shift, but one not yet placed can be put down", async () => {
   const { app, bridge } = await appWith(parked);
-  await app.inject({ method: "POST", url: "/api/round/shift" });
+  await app.inject({ method: "POST", url: `${G}/round/shift` });
 
   const moved = await app.inject({
     method: "POST",
-    url: "/api/taxis/1/position",
+    url: `${G}/taxis/1/position`,
     payload: { x: 5, y: 0 },
   });
 
@@ -424,10 +432,10 @@ test("a placed taxi cannot be moved during a shift, but one not yet placed can b
   expect(bridge.initialize).not.toHaveBeenCalled();
 
   const unplaced = await appWith({ ...parked, localization: "uninitialized" });
-  await unplaced.app.inject({ method: "POST", url: "/api/round/shift" });
+  await unplaced.app.inject({ method: "POST", url: `${G}/round/shift` });
   const put = await unplaced.app.inject({
     method: "POST",
-    url: "/api/taxis/1/position",
+    url: `${G}/taxis/1/position`,
     payload: { x: 5, y: 0 },
   });
   expect(put.statusCode).toBe(200);
@@ -436,14 +444,14 @@ test("a placed taxi cannot be moved during a shift, but one not yet placed can b
 test("the city starts a shift by hand at the level it has chosen, with that level's traffic", async () => {
   const { app, shift, traffic, footfall } = await appWith(parked);
 
-  await app.inject({ method: "PUT", url: "/api/round/level", payload: { level: "rush" } });
-  const response = await app.inject({ method: "POST", url: "/api/round/shift" });
+  await app.inject({ method: "PUT", url: `${G}/round/level`, payload: { level: "rush" } });
+  const response = await app.inject({ method: "POST", url: `${G}/round/shift` });
 
   expect(response.statusCode).toBe(204);
   expect(shift.snapshot).toMatchObject({ running: true, level: "rush" });
   expect(traffic.level).toBe("heavy");
   expect(footfall.level).toBe("many");
-  expect((await app.inject({ method: "POST", url: "/api/round/shift" })).statusCode).toBe(409);
+  expect((await app.inject({ method: "POST", url: `${G}/round/shift` })).statusCode).toBe(409);
 });
 
 test("an unknown level is refused", async () => {
@@ -451,7 +459,7 @@ test("an unknown level is refused", async () => {
 
   const response = await app.inject({
     method: "PUT",
-    url: "/api/round/level",
+    url: `${G}/round/level`,
     payload: { level: "easy" },
   });
 
@@ -463,32 +471,32 @@ test("a player joins, takes another taxi, gets ready and leaves over HTTP", asyn
   const call = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) =>
     app.inject({ method, url, payload });
 
-  const joined = await call("POST", "/api/round/players", { name: " Ann " });
+  const joined = await call("POST", `${G}/round/players`, { name: " Ann " });
   expect(joined.statusCode).toBe(201);
   expect(joined.json()).toMatchObject({ id: 1, name: "Ann", taxis: [1] });
 
-  expect((await call("PUT", "/api/round/players/1/ready", { ready: true })).statusCode).toBe(204);
+  expect((await call("PUT", `${G}/round/players/1/ready`, { ready: true })).statusCode).toBe(204);
   expect(round.snapshot.players[0]?.ready).toBe(true);
-  expect((await call("DELETE", "/api/round/players/1/taxis/1")).statusCode).toBe(204);
-  expect((await call("PUT", "/api/round/players/1/taxis/9")).statusCode).toBe(409);
-  expect((await call("PUT", "/api/round/players/7/ready", { ready: true })).statusCode).toBe(404);
+  expect((await call("DELETE", `${G}/round/players/1/taxis/1`)).statusCode).toBe(204);
+  expect((await call("PUT", `${G}/round/players/1/taxis/9`)).statusCode).toBe(409);
+  expect((await call("PUT", `${G}/round/players/7/ready`, { ready: true })).statusCode).toBe(404);
 
-  await call("DELETE", "/api/round/players/1");
+  await call("DELETE", `${G}/round/players/1`);
   expect(round.snapshot.players).toEqual([]);
 });
 
 test("the city can be told not to run itself, and to go back to the lobby", async () => {
   const { app, round } = await appWith(parked);
 
-  await app.inject({ method: "PUT", url: "/api/round/automatic", payload: { enabled: false } });
+  await app.inject({ method: "PUT", url: `${G}/round/automatic`, payload: { enabled: false } });
   expect(round.automatic).toBe(false);
-  expect((await app.inject({ method: "POST", url: "/api/round/lobby" })).statusCode).toBe(204);
+  expect((await app.inject({ method: "POST", url: `${G}/round/lobby` })).statusCode).toBe(204);
 });
 
 test("a taxi is handed to the dispatcher and taken back over HTTP", async () => {
   const { app, dispatcher } = await appWith(parked);
   const put = (enabled: boolean, taxi = 1) =>
-    app.inject({ method: "PUT", url: `/api/taxis/${taxi}/dispatcher`, payload: { enabled } });
+    app.inject({ method: "PUT", url: `${G}/taxis/${taxi}/dispatcher`, payload: { enabled } });
 
   expect((await put(true)).statusCode).toBe(204);
   expect(dispatcher.drives(1)).toBe(true);
@@ -497,24 +505,24 @@ test("a taxi is handed to the dispatcher and taken back over HTTP", async () => 
   expect((await put(true, 9)).statusCode).toBe(404);
 });
 
-test("changed city settings are handed on to start the city again", async () => {
-  const { app, restartWith } = await appWith(parked);
+test("changed city settings are handed on to start the game's city again", async () => {
+  const { app, games } = await appWith(parked);
   const settings = { ...CITY, map: "sample-map-planning", timeScale: 2 };
 
   const response = await app.inject({
     method: "PUT",
-    url: "/api/city/settings",
+    url: `${G}/city/settings`,
     payload: settings,
   });
 
   expect(response.statusCode).toBe(202);
-  expect(restartWith).toHaveBeenCalledWith(settings);
+  expect(games.change).toHaveBeenCalledWith(GAME, settings);
 });
 
 test("the library of maps is served, and a map that is not in it or has problems is not started on", async () => {
-  const { app, restartWith } = await appWith(parked);
+  const { app, games } = await appWith(parked);
   const put = (map: string) =>
-    app.inject({ method: "PUT", url: "/api/city/settings", payload: { ...CITY, map } });
+    app.inject({ method: "PUT", url: `${G}/city/settings`, payload: { ...CITY, map } });
 
   expect((await app.inject({ method: "GET", url: "/api/maps" })).json()).toEqual(MAPS);
   expect((await put("nowhere")).json()).toEqual({ error: "there is no map called nowhere" });
@@ -522,31 +530,44 @@ test("the library of maps is served, and a map that is not in it or has problems
     error: "Broken cannot be played on: no lanes",
   });
   expect((await put("../etc")).statusCode).toBe(400);
-  expect(restartWith).not.toHaveBeenCalled();
+  expect(games.change).not.toHaveBeenCalled();
 });
 
 test("city settings out of range are refused", async () => {
-  const { app, restartWith } = await appWith(parked);
+  const { app, games } = await appWith(parked);
 
   const response = await app.inject({
     method: "PUT",
-    url: "/api/city/settings",
+    url: `${G}/city/settings`,
     payload: { ...CITY, timeScale: 9 },
   });
 
   expect(response.statusCode).toBe(400);
-  expect(restartWith).not.toHaveBeenCalled();
+  expect(games.change).not.toHaveBeenCalled();
 });
 
-test("a server nothing would start again does not take city settings", async () => {
-  const { app } = await appWith(parked, false);
+test("a game is made with a name, and with settings only for a map that can be played on", async () => {
+  const { app, games } = await appWith(parked);
+  const make = (payload: object) => app.inject({ method: "POST", url: "/api/games", payload });
 
-  const response = await app.inject({ method: "PUT", url: "/api/city/settings", payload: CITY });
+  const made = await make({ name: " Friday " });
+  const refused = await make({ name: "Broken", settings: { ...CITY, map: "broken" } });
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({
-    error: "start with npm start to change the city from the page",
-  });
+  expect(made.statusCode).toBe(201);
+  expect(made.json()).toEqual({ id: GAME, name: "Friday" });
+  expect(refused.statusCode).toBe(409);
+  expect((await make({})).statusCode).toBe(400);
+  expect(games.create).toHaveBeenCalledTimes(1);
+});
+
+test("a game says what it is called, and one that is not there is not found", async () => {
+  const { app } = await appWith(parked);
+  const other = "00000000-0000-4000-8000-000000000000";
+
+  expect((await app.inject({ method: "GET", url: G })).json()).toEqual({ id: GAME, name: "Test" });
+  const missing = await app.inject({ method: "GET", url: `/api/games/${other}/map` });
+  expect(missing.statusCode).toBe(404);
+  expect(missing.json()).toEqual({ error: "there is no such game" });
 });
 
 test("a taxi a player has taken is commanded by that player only, and one nobody has by anyone", async () => {
@@ -554,7 +575,7 @@ test("a taxi a player has taken is commanded by that player only, and one nobody
   const stop = (player?: number) =>
     app.inject({
       method: "POST",
-      url: "/api/taxis/1/stop",
+      url: `${G}/taxis/1/stop`,
       headers: player === undefined ? {} : { "x-player": String(player) },
     });
 

@@ -1,8 +1,11 @@
+import { gamePath } from "@steady-taxi/protocol";
 import type {
   CitySettings,
   ErrorResponse,
   FootfallLevel,
+  GameInfo,
   MapInfo,
+  NewGame,
   Player,
   Point,
   Pose,
@@ -14,8 +17,33 @@ import type {
 } from "@steady-taxi/protocol";
 import { useEffect, useState } from "react";
 
+/** The id of the game this page is of, from its address; none on the page where games are made. */
+export const gameId = new URLSearchParams(location.search).get("game");
+/** The address of this game's page, or of its city's page. */
+export const gameLink = (page: "taxi" | "city" = "taxi") =>
+  `${location.origin}${location.pathname}?game=${gameId}${page === "city" ? "&city" : ""}`;
+const GAME = gamePath(gameId ?? "");
+
+export async function createGame(game: NewGame): Promise<GameInfo> {
+  const response = await fetch("/api/games", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(game),
+  });
+  if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
+  return response.json();
+}
+
+/** What a game is called, or null if the server has no game of that id. */
+export async function fetchGame(id: string): Promise<GameInfo | null> {
+  const response = await fetch(gamePath(id));
+  if (response.status === 404 || response.status === 400) return null;
+  if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
+  return response.json();
+}
+
 async function fetchRoadMap(): Promise<RoadMap> {
-  const response = await fetch("/api/map");
+  const response = await fetch(`${GAME}/map`);
   if (!response.ok) throw new Error(`map: ${response.status}`);
   return response.json();
 }
@@ -32,21 +60,24 @@ export function useRoadMap(cityStartedAt: number): RoadMap | null {
 }
 
 export const placeCar = (point: Point, taxi: number) =>
-  postClick(`/api/taxis/${taxi}/position`, point);
-export const addStop = (point: Point, taxi: number) => postClick(`/api/taxis/${taxi}/stops`, point);
-export const skipStop = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/stops/next`);
-export const removeLastStop = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/stops/last`);
+  postClick(`${GAME}/taxis/${taxi}/position`, point);
+export const addStop = (point: Point, taxi: number) =>
+  postClick(`${GAME}/taxis/${taxi}/stops`, point);
+export const skipStop = (taxi: number) => command("DELETE", `${GAME}/taxis/${taxi}/stops/next`);
+export const removeLastStop = (taxi: number) =>
+  command("DELETE", `${GAME}/taxis/${taxi}/stops/last`);
 export const addWaypoint = (point: Point, taxi: number) =>
-  postClick(`/api/taxis/${taxi}/waypoints`, point);
+  postClick(`${GAME}/taxis/${taxi}/waypoints`, point);
 
-export const placeObstacle = (point: Point) => postClick("/api/world/cars", point);
-export const placePedestrian = (point: Point) => postClick("/api/world/pedestrians", point);
+export const placeObstacle = (point: Point) => postClick(`${GAME}/world/cars`, point);
+export const placePedestrian = (point: Point) => postClick(`${GAME}/world/pedestrians`, point);
 export const removeObject = (point: Point) =>
-  command("DELETE", `/api/world/objects?x=${point.x}&y=${point.y}`);
-export const setFootfall = (level: FootfallLevel) => putSetting("/api/world/footfall", { level });
-export const setTraffic = (level: TrafficLevel) => putSetting("/api/world/traffic", { level });
+  command("DELETE", `${GAME}/world/objects?x=${point.x}&y=${point.y}`);
+export const setFootfall = (level: FootfallLevel) =>
+  putSetting(`${GAME}/world/footfall`, { level });
+export const setTraffic = (level: TrafficLevel) => putSetting(`${GAME}/world/traffic`, { level });
 export const setSignalsEnabled = (enabled: boolean) =>
-  putSetting("/api/world/signals", { enabled });
+  putSetting(`${GAME}/world/signals`, { enabled });
 export async function fetchMaps(): Promise<MapInfo[]> {
   const response = await fetch("/api/maps");
   if (!response.ok) throw new Error(`maps: ${response.status}`);
@@ -54,29 +85,29 @@ export async function fetchMaps(): Promise<MapInfo[]> {
 }
 
 export const setCitySettings = (settings: CitySettings) =>
-  putSetting("/api/city/settings", settings);
-export const clearObjects = () => command("DELETE", "/api/world/objects");
+  putSetting(`${GAME}/city/settings`, settings);
+export const clearObjects = () => command("DELETE", `${GAME}/world/objects`);
 
-export const resume = (taxi: number) => command("POST", `/api/taxis/${taxi}/go`);
-export const hold = (taxi: number) => command("POST", `/api/taxis/${taxi}/stop`);
+export const resume = (taxi: number) => command("POST", `${GAME}/taxis/${taxi}/go`);
+export const hold = (taxi: number) => command("POST", `${GAME}/taxis/${taxi}/stop`);
 export const setDispatched = (taxi: number, enabled: boolean) =>
-  putSetting(`/api/taxis/${taxi}/dispatcher`, { enabled });
-export const clearRoute = (taxi: number) => command("DELETE", `/api/taxis/${taxi}/route`);
-export const startShift = () => command("POST", "/api/round/shift");
-export const openLobby = () => command("POST", "/api/round/lobby");
-export const setRoundLevel = (level: ShiftLevel) => putSetting("/api/round/level", { level });
+  putSetting(`${GAME}/taxis/${taxi}/dispatcher`, { enabled });
+export const clearRoute = (taxi: number) => command("DELETE", `${GAME}/taxis/${taxi}/route`);
+export const startShift = () => command("POST", `${GAME}/round/shift`);
+export const openLobby = () => command("POST", `${GAME}/round/lobby`);
+export const setRoundLevel = (level: ShiftLevel) => putSetting(`${GAME}/round/level`, { level });
 export const setRoundAutomatic = (enabled: boolean) =>
-  putSetting("/api/round/automatic", { enabled });
-export const leaveRound = (player: number) => command("DELETE", `/api/round/players/${player}`);
+  putSetting(`${GAME}/round/automatic`, { enabled });
+export const leaveRound = (player: number) => command("DELETE", `${GAME}/round/players/${player}`);
 export const setReady = (player: number, ready: boolean) =>
-  putSetting(`/api/round/players/${player}/ready`, { ready });
+  putSetting(`${GAME}/round/players/${player}/ready`, { ready });
 export const takeTaxi = (player: number, taxi: number) =>
-  command("PUT", `/api/round/players/${player}/taxis/${taxi}`);
+  command("PUT", `${GAME}/round/players/${player}/taxis/${taxi}`);
 export const releaseTaxi = (player: number, taxi: number) =>
-  command("DELETE", `/api/round/players/${player}/taxis/${taxi}`);
+  command("DELETE", `${GAME}/round/players/${player}/taxis/${taxi}`);
 
 export async function joinRound(name: string): Promise<Player> {
-  const response = await fetch("/api/round/players", {
+  const response = await fetch(`${GAME}/round/players`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name }),
@@ -84,19 +115,22 @@ export async function joinRound(name: string): Promise<Player> {
   if (!response.ok) throw new Error(((await response.json()) as ErrorResponse).error);
   return response.json();
 }
-export const endShift = () => command("DELETE", "/api/shift");
-export const startRecording = () => command("POST", "/api/recording");
-export const stopRecording = () => command("DELETE", "/api/recording");
+export const endShift = () => command("DELETE", `${GAME}/shift`);
+export const startRecording = () => command("POST", `${GAME}/recording`);
+export const stopRecording = () => command("DELETE", `${GAME}/recording`);
+
+/** Where a recording of this game is fetched from. */
+export const recordingPath = (name: string) => `${GAME}/recordings/${name}`;
 
 export async function fetchRecordings(): Promise<string[]> {
-  const response = await fetch("/api/recordings");
+  const response = await fetch(`${GAME}/recordings`);
   if (!response.ok) throw new Error(`recordings: ${response.status}`);
   return response.json();
 }
 
 /** The lane pose a click at this point would use, or null away from any lane. */
 export async function fetchLanePose(point: Point, signal: AbortSignal): Promise<Pose | null> {
-  const response = await fetch(`/api/map/lane-pose?x=${point.x}&y=${point.y}`, { signal });
+  const response = await fetch(`${GAME}/map/lane-pose?x=${point.x}&y=${point.y}`, { signal });
   return response.ok ? response.json() : null;
 }
 
@@ -152,6 +186,7 @@ export const NO_SHIFT: ShiftState = {
 const NOT_STARTED = 0;
 const DISCONNECTED: StreamMessage = {
   city: {
+    name: "",
     settings: {
       map: "",
       timeScale: 1,
@@ -190,7 +225,7 @@ export function useStream(): StreamMessage {
 
     const connect = () => {
       const scheme = location.protocol === "https:" ? "wss" : "ws";
-      socket = new WebSocket(`${scheme}://${location.host}/api/stream`);
+      socket = new WebSocket(`${scheme}://${location.host}${GAME}/stream`);
       socket.onmessage = (event) => setMessage(JSON.parse(event.data));
       socket.onclose = () => {
         setMessage(DISCONNECTED);

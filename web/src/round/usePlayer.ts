@@ -1,8 +1,10 @@
 import type { CityState, Player, RoundState } from "@steady-taxi/protocol";
 import { useEffect, useState } from "react";
-import { actFor, joinRound, leaveRound } from "../api.ts";
+import { actFor, gameId, joinRound, leaveRound } from "../api.ts";
 
-const STORED_AS = "steady-taxi-player";
+const STORED_AS = `steady-taxi-player-${gameId}`;
+/** The name a car brought for somebody hands to the page it opens. */
+const GIVEN_NAME = new URLSearchParams(location.search).get("name");
 
 /** Who this browser joined as, and the start of the city it joined: a city started anew has forgotten its players. */
 type Joined = { id: number; name: string; cityStartedAt: number };
@@ -34,7 +36,7 @@ export function usePlayer(round: RoundState, city: CityState) {
   return {
     player,
     /** The name last joined with, to offer again. */
-    lastName: joined?.name ?? "",
+    lastName: GIVEN_NAME ?? joined?.name ?? "",
     join: async (name: string) => {
       const { id } = await joinRound(name);
       remember({ id, name, cityStartedAt: city.startedAt });

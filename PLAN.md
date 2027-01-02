@@ -25,7 +25,8 @@ Over-build first, then try everything and drop what does not work.
 15. **A library of maps.** _Done._ Maps are directories in a library, listed and checked by the server and chosen on the city's page; an Autoware map directory dropped in is found by itself. The server draws three of its own: a grid of blocks for left- and for right-hand traffic, and a two-lane loop track.
 16. **Stops in a row.** _Done._ Each click adds a stop after the ones the taxi already has; it sets off by itself, waits at each stop for boarding to finish and goes on to the next. Stop holds it until Resume.
 17. **Cars that come to the city.** _Done._ The city and the cars are separate programs: a car agent on each player's machine fetches the city's map, starts its cars and links them to the city over one WebSocket it opens itself. Taxis join and leave while the city runs, and a taxi brought for a player by name is theirs.
-18. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
+18. **Many games on one server.** _Done._ A server holds any number of games, each with a city, taxis, players and recordings of its own, reached by a link that carries its id. A game is made on the page with its city's settings, which nothing in the environment sets any more; changing them starts that game's city and cars again and leaves the others alone. A car is brought with the game's link and opens its page.
+19. **A real place.** A Lanelet2 map of a few blocks of a well-known public area, with faster roads, made from OpenStreetMap data or drawn by hand.
 
 Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at pickup, a day and night look, sound, a zebra crossing at every junction.
 
@@ -33,7 +34,7 @@ Smaller ideas, done: a camera that follows the taxi, a trail behind it, doors at
 
 In rough order.
 
-1. **A real place** (step 18 above), and what a wider range of maps needs:
+1. **A real place** (step 19 above), and what a wider range of maps needs:
    - Left- and right-hand traffic according to the map. The sample map drives on the left; lane direction is read from the map, so much of it may already follow, but nothing has been tried on a right-hand map and the kerb side is nowhere worked out.
    - Roads with several lanes each way. Autoware changes lanes itself, but the server's lane graph only knows which lane leads into which: traffic cars never change lane, and a lane reachable only by a lane change counts as unreachable for passengers.
 2. **More maps, and more of each.**
@@ -46,29 +47,35 @@ In rough order.
 3. **More of the city on its page.**
    - The speed of time could change without a restart if the cars always ran on the clock container and the clock took its rate from the server.
    - Light timings and the shift's levels as settings.
-4. **More of the split between city and cars.**
+4. **More of games.**
+   - Nothing lists or removes games: one that is no longer wanted stays in `data/games` until its file is deleted by hand.
+   - A game's link is the only key to it, and it opens everything: joining, bringing a car, the settings. A second link for the one who made the game, or a word to say on entering, would let an invitation be for playing only.
+   - Anybody who reaches a server can make games on it without limit.
+   - The car is brought from a terminal with a copied command. A client that is started once and then told from the page which game to join would do without that; the API under `/api/games/<id>` is all such a client needs.
+   - Opening the browser from the car agent is written for macOS, Windows and Linux but has been run on none of them: every run so far was with `--no-open`.
+5. **More of the split between server and cars.**
    - Seen only with city, agent and browser on one machine: a second machine wants trying, and so does a link over the internet.
    - The car's state still speaks in Autoware's terms (localization, routing and operation mode states, lanelet ids on the route). The link itself does not care, but a car that is not Autoware would have to imitate them; plainer terms want choosing once a second kind of car exists.
    - Nothing checks who is who: any machine that reaches the city can link a car under any name. A taken taxi obeys only the page of the player who has it, but a page is believed about which player it is.
    - The agent needs this repository checked out beside it for the car's Compose file and tuning. It could carry them itself, or fetch them from the city.
    - Each car's sped-up clock runs by itself at the city's rate; whether cars on different machines drift apart enough to matter has not been looked at.
    - A passenger aboard a taxi whose car goes away for good is counted as missed.
-5. **More of the round.**
+6. **More of the round.**
    - Seen only with one browser and one player joined through the API: two browsers, on two machines, wants trying.
    - Nothing stops a player from ending up with no taxi when all are taken; watching without joining works.
    - Stops are places, not passengers: when a passenger gives up, the stops queued for them stay, and the taxi drives to both for nothing unless they are taken back. Stops could remember the ride they were added for and go when it does.
-   - Players and their taxis are forgotten when the city starts again. A browser offers its last name to join again.
+   - Players and their taxis are forgotten when a game's city starts again, or the game is put away. A browser offers its last name to join again.
    - A player's own score is their taxis' earnings; passengers nobody reached count against no one.
    - Depots, below, as the places taxis start a round from, instead of anywhere.
    - The results could stay until the city is told to go on, and show a history of rounds.
-6. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
-7. **Polish.**
+7. **Places for the taxis.** A depot or several where taxis start and end a shift, and fuel or charging stations a taxi must visit before it runs out.
+8. **Polish.**
    - The levels are untuned guesses: with one taxi a rush shift scores below zero. They want playing, and the best scores want keeping between runs.
    - A taxi stuck at a dead end during a shift cannot be rescued without ending the shift. One that has run off its route is put back by the server.
    - Traffic cars still overlap now and then where one follows another over the map's very short lanes, and they take no notice of stop lines.
-   - Not yet seen working, only tested: two dispatched taxis sharing out passengers, a kerb-side drop-off and its arrow, and a drive with `ADDED_CROSSINGS` other than `all`.
+   - Not yet seen working, only tested: two dispatched taxis sharing out passengers, a kerb-side drop-off and its arrow, and a drive with added crossings chosen other than at every junction.
    - The arrival estimate runs 15–20% short, and still reckons with the turn speeds from before the tuning.
-   - Whether `TIME_SCALE=2` should be the default, once it has been played with on more than one machine.
+   - Whether twice the speed of time should be the usual choice, once it has been played with on more than one machine.
    - The taxi still takes junction turns at 11 to 14 km/h and comes to a full stop at the map's stop line.
    - Only the kerb-side doors should open.
    - Refusals show the planner's raw text.
@@ -87,7 +94,7 @@ Not planned yet; written down so that nearer work does not close the door on the
   - Unknown: two Autowares meeting at a narrow spot or a junction without lights may both wait for ever. Only one taxi queueing behind another has been seen.
 - **A race track instead of the city.** Companies race to finish a number of laps first. Every car runs the same careful driver, so an untouched race is a procession; the game would be in each company's planner tuning (already patched per car at start), a track with several lanes so that lane changes give overtaking, and when to stop for charging. A single loop without junctions is also the easiest map to draw by hand.
 
-What this asks of nearer work: `TIME_SCALE` has to be one setting for the whole city, handed to every company with the map; roads with several lanes and right-hand traffic gain value; and a taxi's owner is cheap to carry in the data from early on.
+What this asks of nearer work: the speed of time has to be one setting for the whole city, handed to every company with the map; roads with several lanes and right-hand traffic gain value; and a taxi's owner is cheap to carry in the data from early on.
 
 ## What is known to work (2026-12-28, Apple silicon Mac, Docker Desktop)
 
@@ -144,6 +151,9 @@ Found on 2026-12-29:
 - With the car linked to the city by an agent instead of dialled by the server, the same three-stop trip with a hold and a resume took the same time (108 s against 106 s). A car on a machine that had run it before is linked and reporting 17 s after the agent starts.
 - Changing the map and the speed of time on the city's page, with a car linked: the city starts again, the agent links again, sees the new setup, stops its car, fetches the new map and starts it with the clock, and the taxi drove the new map at twice the speed without anything being done on the car's side.
 - An agent stopped and started again within half a minute comes back as the same taxi, by the key it keeps; a player who joined under the name the car was brought for has it without doing anything.
+- Two games on one server at once, on different maps: a car brought to one with its link became that game's taxi, was Ann's by name, refused a stranger's command and drove to a stop in 56 s, while the other game's stream showed no taxi and nothing of it. Changing the first game's map started it again in 1.5 s and its car was back 23 s later on the new map; the other game's stream never dropped.
+- `npm start` on a machine with no games made one called Home, brought a car to it, and used the same game on the next start.
+- A game with no car shows its map and its lights from the first moment: its pages are told five times a second while no taxi reports.
 
 ## Constraints
 

@@ -36,6 +36,8 @@ type Linked = {
 
 /** Close code for a car that speaks another version of the link, or out of turn. */
 const REFUSED = 4000;
+/** Close code for links dropped because the city is being started again or put away. */
+const RESTARTING = 1012;
 
 /**
  * The cars that have linked themselves to the city. Each becomes a taxi of the fleet when it
@@ -43,6 +45,7 @@ const REFUSED = 4000;
  */
 export class CarLinks {
   private readonly byKey = new Map<string, Linked>();
+  private closed = false;
 
   private readonly fleet: Fleet;
   private readonly setup: CarSetup;
@@ -89,7 +92,7 @@ export class CarLinks {
     });
 
     socket.on("close", () => {
-      if (linked?.socket !== socket) return;
+      if (this.closed || linked?.socket !== socket) return;
       const { taxi, remote } = linked;
       remote.detach();
       this.fleet.car(taxi).state = null;
@@ -97,6 +100,16 @@ export class CarLinks {
       this.log.warn({ taxi }, "taxi's link dropped");
       linked.leaving = setTimeout(() => this.dismiss(taxi), this.graceMs);
     });
+  }
+
+  /** Drops every link and forgets the cars; each is left to link itself again to whatever comes next. */
+  close() {
+    this.closed = true;
+    for (const { socket, leaving } of this.byKey.values()) {
+      if (leaving) clearTimeout(leaving);
+      else socket.close(RESTARTING, "the city is starting again");
+    }
+    this.byKey.clear();
   }
 
   private welcome(key: string, owner: string | undefined, socket: LinkSocket): Linked {

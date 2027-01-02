@@ -4,7 +4,7 @@ import type { Fleet } from "../car/fleet.ts";
 
 /**
  * Advances the world at a steady beat and tells every connected taxi what is
- * in it, the other taxis included, for as long as the process lives.
+ * in it, the other taxis included, until the function it returns is called.
  */
 export function keepFleetInformed(
   advance: () => { objects: WorldObject[]; signals: SignalState[] },
@@ -13,7 +13,7 @@ export function keepFleetInformed(
   log: FastifyBaseLogger,
 ) {
   const failing = new Set<number>();
-  setInterval(() => {
+  const beat = setInterval(() => {
     const { objects, signals } = advance();
     for (const { id, car, bridge } of fleet.taxis) {
       if (!car.state) continue;
@@ -30,4 +30,5 @@ export function keepFleetInformed(
       );
     }
   }, intervalMs);
+  return () => clearInterval(beat);
 }

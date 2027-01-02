@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NO_SHIFT } from "../api.ts";
+import { gameId, gameLink, NO_SHIFT } from "../api.ts";
 import { ChoiceRow } from "../controls/ChoiceRow.tsx";
 import { StatusList } from "../controls/StatusList.tsx";
 import { Scene } from "../Scene.tsx";
@@ -52,7 +52,7 @@ export function ReplayPage({ address }: { address: string }) {
           </p>
         )}
         <p className="hint">
-          <a href={location.pathname}>Back to the live taxi</a>
+          <a href={gameId ? gameLink() : location.pathname}>Back to the live taxi</a>
         </p>
       </aside>
       {frame && <ShiftPanel shift={frame.shift} now={replay.now} />}

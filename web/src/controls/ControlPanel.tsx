@@ -1,6 +1,7 @@
 import type { Taxi } from "@steady-taxi/protocol";
-import { clearObjects, setDispatched } from "../api.ts";
+import { clearObjects, gameLink, setDispatched } from "../api.ts";
 import type { ReactNode } from "react";
+import { Invitation } from "../game/Invitation.tsx";
 import { ChoiceRow } from "./ChoiceRow.tsx";
 import { JourneyButtons } from "./JourneyButtons.tsx";
 import { StatusList } from "./StatusList.tsx";
@@ -21,6 +22,8 @@ type Props = {
   onPick: (tool: Tool) => void;
   run: (action: () => Promise<void>) => void;
   error: string | null;
+  /** What the game is called. */
+  title: string;
   children?: ReactNode;
 };
 
@@ -36,12 +39,13 @@ export function ControlPanel({
   onPick,
   run,
   error,
+  title,
   children,
 }: Props) {
   const car = taxi?.car ?? null;
   return (
     <aside className="panel">
-      <h1>Steady Taxi</h1>
+      <h1>{title || "Steady Taxi"}</h1>
       {lobby}
       {taxi && car ? (
         <>
@@ -81,13 +85,14 @@ export function ControlPanel({
       ) : (
         taxi && <p className="hint">Waiting for the taxi to connect…</p>
       )}
+      <Invitation />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <p className="hint">
-        <a href="?city">The city: traffic, lights and settings</a>
+        <a href={gameLink("city")}>The city: traffic, lights and settings</a>
       </p>
     </aside>
   );

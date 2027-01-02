@@ -1,15 +1,16 @@
 import type { CarState, Plan, Pose, SignalState, WorldObject } from "./index.ts";
+import { gamePath } from "./index.ts";
 
 /**
  * How a car and the city talk. The car, wherever it runs and whatever drives it, opens one
  * WebSocket to the city and says hello; the city welcomes it as a taxi and tells it what it
  * must be set up with. From then on the car reports its state, and does what the city asks.
  */
-export const CAR_LINK_VERSION = 1;
+export const CAR_LINK_VERSION = 2;
 
-/** Where on the city a car opens its link, and where it fetches the files of the map it is to drive on. */
-export const CAR_LINK_PATH = "/api/cars";
-export const CAR_MAP_PATH = "/api/car/map";
+/** Where a car opens its link to a game's city, and where it fetches the files of the map it is to drive on. */
+export const carLinkPath = (game: string) => `${gamePath(game)}/cars`;
+export const carMapPath = (game: string) => `${gamePath(game)}/car/map`;
 export const CAR_MAP_FILES = ["lanelet2_map.osm", "map_projector_info.yaml", "map_config.yaml"];
 
 /** What a car has to be started with to drive in this city: its map, by version, and the speed of its time. */

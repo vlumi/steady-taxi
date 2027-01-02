@@ -5,7 +5,7 @@
 # config asks for a 10 MB socket buffer, which makes every node fail at startup.
 # cyclonedds.xml here is the same config without that line.
 #
-# The car loads its map from generated/map, which the agent fetches from the city it links to.
+# The car loads its map from MAP_DIR, which the agent fetches from the city it links to.
 #
 # With TIME_SCALE above 1, the agent also starts the clock service and has the car and the
 # bridge take their time from it, so that the simulation runs that many times faster.
@@ -26,7 +26,7 @@ services:
       - 127.0.0.1:${BRIDGE_PORT:-8765}:8765
     volumes:
       - type: bind
-        source: ./generated/map
+        source: ${MAP_DIR:-./generated/map-1}
         target: /map
         read_only: true
         bind:

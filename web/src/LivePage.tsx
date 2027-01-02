@@ -103,6 +103,7 @@ export function LivePage() {
         onPick={setPicked}
         run={run}
         error={error}
+        title={city.name}
       >
         <RecordingLinks recording={recording} />
       </ControlPanel>

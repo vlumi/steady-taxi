@@ -1,6 +1,6 @@
 import {
-  CAR_LINK_PATH,
   CAR_LINK_VERSION,
+  carLinkPath,
   type CarSetup,
   type FromCar,
   type ToCar,
@@ -11,8 +11,9 @@ import type { LocalBridge } from "./bridge.ts";
 const RETRY_DELAY_MS = 2000;
 
 type Options = {
-  /** The city's address, as its page is opened. */
+  /** The server's address, and the id of the game on it whose city the car is for. */
   city: string;
+  game: string;
   /** The car's secret name for itself, by which the city knows it again. */
   key: string;
   /** The name of the player the car is for, if it is for somebody. */
@@ -28,8 +29,8 @@ type Options = {
  * gets the car running the way the city wants it, then passes its state up and the city's
  * commands down. A link that drops, or a city that is not there yet, is tried again.
  */
-export function keepLinked({ city, key, owner, bridge, ensureCar, log }: Options) {
-  const url = new URL(CAR_LINK_PATH, city);
+export function keepLinked({ city, game, key, owner, bridge, ensureCar, log }: Options) {
+  const url = new URL(carLinkPath(game), city);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
   const link = () => {
